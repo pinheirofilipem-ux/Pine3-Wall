@@ -867,4 +867,14 @@ a.pill{color:inherit;text-decoration:none}
   .wrap>.top:first-child,.wrap>.hcols:first-child,.wrap>.hside:first-child{margin-top:36px}
   .wxc.big .wx-hrs>div{flex-direction:column;gap:2px}
 }
+
+/* installed as an app on an iPhone (PWA, black-translucent status bar): the page runs under the status bar, so the
+   panel moves down by the safe area (--p3-top inside the panel, --p3-inset from the top of the screen, set in JS) and a
+   scrim keeps the clock and battery readable. Custom properties, so the light conversion leaves them alone. */
+:host(.pwa){--p3-scrim:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,0))}
+:host(.pwa.light){--p3-scrim:rgba(0,0,0,.32)}
+:host(.pwa) .wrap{padding-top:var(--p3-top,0px)}
+:host(.pwa) .cmore{top:calc(12px + var(--p3-inset,0px))}
+:host(.pwa)::after{content:"";position:fixed;left:0;right:0;top:0;height:var(--p3-inset,0px);z-index:40;pointer-events:none;background:var(--p3-scrim)}
+@media (max-width:720px){:host(.pwa) .cmore{top:calc(14px + var(--p3-top,0px))}}
 `;
