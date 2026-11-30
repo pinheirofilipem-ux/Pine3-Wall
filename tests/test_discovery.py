@@ -227,7 +227,7 @@ async def test_layout_settings(hass: HomeAssistant, hass_ws_client) -> None:
 
 async def test_panel_setup_and_reload(hass: HomeAssistant) -> None:
     """The panel is served from a versioned path and the entry can be reloaded."""
-    from unittest.mock import AsyncMock, patch
+    from unittest.mock import AsyncMock, MagicMock, patch
 
     from custom_components.pine3_wall import async_setup_entry, async_unload_entry
     from custom_components.pine3_wall.const import DOMAIN, VERSION
@@ -235,6 +235,7 @@ async def test_panel_setup_and_reload(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
     hass.http = AsyncMock()
+    hass.http.register_view = MagicMock()
     # the tablet platforms are tested in test_panels.py (they need the full frontend here)
     with patch("homeassistant.components.panel_custom.async_register_panel", new=AsyncMock()) as reg, \
          patch("homeassistant.components.frontend.async_remove_panel"), \
@@ -246,8 +247,10 @@ async def test_panel_setup_and_reload(hass: HomeAssistant) -> None:
     assert hass.services.has_service(DOMAIN, "wake") and hass.services.has_service(DOMAIN, "notify")
     assert reg.call_args.kwargs["module_url"] == f"/pine3_wall_static/{VERSION}/pine3-wall-panel.js"
     assert hass.http.async_register_static_paths.await_count == 1
-    path = hass.http.async_register_static_paths.await_args.args[0][0]
+    path, app = hass.http.async_register_static_paths.await_args.args[0]
     assert path.url_path == f"/pine3_wall_static/{VERSION}"
+    assert app.url_path == "/pine3_wall_app/files"
+    assert hass.http.register_view.call_count == 1  # once, like the static paths: routes survive reloads
 
 
 async def test_layout_cells(hass: HomeAssistant, hass_ws_client) -> None:

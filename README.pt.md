@@ -231,6 +231,14 @@ O mesmo painel dos tablets, em qualquer browser ou no telemóvel:
 - Opções por dispositivo (ficam nesse browser): barra lateral, manter o ecrã ligado, qualidade da Casa 3D (completa, leve, imagem ou planta
   2D), efeitos leves, animações e pop-up da campainha.
 
+### Como app no telemóvel (iPhone e Android)
+Abre `http://homeassistant.local:8123/pine3_wall_app` no telemóvel e segue os passos da página: no iPhone, **Partilhar → Adicionar ao
+ecrã principal**; no Android, **⋮ → Instalar app**. Fica um ícone Pine3 Wall que abre o painel diretamente, em ecrã inteiro, com a barra
+de estado na cor do fundo. Entras com o teu utilizador do Home Assistant, como no browser.
+
+Fora de casa funciona com o endereço que já usas para chegar ao Home Assistant (Nabu Casa, Cloudflare Tunnel, VPN…). Com um proxy que
+pede login à frente (por exemplo Cloudflare Access), a página de instalação e o painel também ficam atrás dele.
+
 ## Definições
 No painel web (⋮ → Definições) ou na app. Ficam guardadas no Home Assistant e valem para todos os tablets e browsers:
 **Aparência** (língua, grelha ou lista, cor dos cartões e de destaque, 26 fundos, automático de dia e de noite), **Início** (disposição,

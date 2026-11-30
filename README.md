@@ -224,6 +224,14 @@ The same panel as the tablets, in any browser or on a phone:
   (`http://homeassistant.local:8123/pine3-wall?kiosk`) to hide the Home Assistant sidebar.
 - Per-device options (stay in that browser): sidebar, keep the screen on, 3D view quality (full, light, picture or 2D plan), light effects, animations, doorbell pop-up.
 
+### As an app on a phone (iPhone and Android)
+Open `http://homeassistant.local:8123/pine3_wall_app` on the phone and follow the steps on the page: on an iPhone, **Share → Add to Home
+Screen**; on Android, **⋮ → Install app**. You get a Pine3 Wall icon that opens the panel straight away, full screen, with the status bar in
+the colour of the background. You sign in with your Home Assistant user, as in the browser.
+
+Away from home it works with the address you already use to reach Home Assistant (Nabu Casa, Cloudflare Tunnel, a VPN…). With a login
+proxy in front (e.g. Cloudflare Access), the install page and the panel sit behind it too.
+
 ## Settings
 In the web panel (⋮ → Settings) or the app. Stored in Home Assistant, so they apply to every tablet and browser:
 **Appearance** (language, grid or list, card and highlight colours, 26 backgrounds, automatic day/night), **Home** (template, sections,
