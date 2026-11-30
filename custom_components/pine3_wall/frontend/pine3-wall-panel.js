@@ -69,7 +69,7 @@ class Pine3WallPanel extends HTMLElement {
     const kiosk = /[?&#]kiosk\b/.test(location.search + location.hash);
     if (kiosk || store.get("hide_sidebar", false)) this._dockSidebar(true);
     this._applyWakeLock();
-    this._onResize = () => { this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
+    this._onResize = () => { this._safeTop(); this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
     window.addEventListener("resize", this._onResize);
     if (this._hass) this._connect();
   }
@@ -855,6 +855,31 @@ class Pine3WallPanel extends HTMLElement {
     const meta = document.head.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = this._haThemeColor;
     this._haThemeColor = undefined;
+  }
+  /**
+   * On an iPhone the app's status bar is transparent (black-translucent, app/index.html) and the page runs under it.
+   * --p3-inset is the status bar's height from the top of the screen; --p3-top is what the panel itself still has to
+   * move down (none if Home Assistant already left that space above it).
+   */
+  _safeTop() {
+    const pwa = this._standalone();
+    this.classList.toggle("pwa", pwa);
+    if (!pwa) return;
+    const vp = document.head.querySelector('meta[name="viewport"]');
+    if (vp && !/viewport-fit\s*=\s*cover/.test(vp.content)) vp.content += ", viewport-fit=cover"; // env() is 0 without it
+    let probe = this._insetProbe;
+    if (!probe) {
+      probe = this._insetProbe = document.createElement("div");
+      probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none";
+      this.shadowRoot.append(probe);
+    }
+    const inset = probe.offsetHeight;
+    // where Home Assistant put the panel (read when not scrolled past it, so a scroll doesn't count as space above)
+    const at = this.getBoundingClientRect().top;
+    if (at >= 0) this._haTop = at;
+    const top = Math.max(0, inset - (this._haTop || 0));
+    this.style.setProperty("--p3-inset", `${inset}px`);
+    this.style.setProperty("--p3-top", `${top}px`);
   }
 
   // ---------- full screen & kiosk (per device) ----------
@@ -1742,6 +1767,7 @@ class Pine3WallPanel extends HTMLElement {
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
     this._statusBar(themeKey);
+    this._safeTop();
     if (this._styleLight !== light) {
       const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;
