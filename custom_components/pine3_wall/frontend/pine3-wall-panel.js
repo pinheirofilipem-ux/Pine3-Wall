@@ -80,6 +80,7 @@ class Pine3WallPanel extends HTMLElement {
     this._wake?.release?.().catch(() => {});
     this._wake = null;
     window.removeEventListener("resize", this._onResize);
+    this._restoreStatusBar();
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = null;
     this._connecting = false;
@@ -834,6 +835,26 @@ class Pine3WallPanel extends HTMLElement {
   _ghost(el) { return !!el.closest?.(".ov") && Date.now() - (this._modalAt || 0) < 600; }
   _moreInfo(id) {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+
+  // ---------- installed as an app (PWA, see app/index.html) ----------
+  _standalone() { return !!(navigator.standalone || window.matchMedia?.("(display-mode: standalone)").matches); }
+  /** As an app the phone's status bar has the colour of the background (theme-color); Home Assistant's is put back on leaving. */
+  _statusBar(themeKey) {
+    if (!this._standalone()) return;
+    const bg = THEMES[themeKey] || THEMES.ameixa;
+    const color = bg.slice(bg.lastIndexOf("linear-gradient(")).match(/#[0-9a-f]{3,8}\b/i)?.[0];
+    if (!color) return;
+    let meta = document.head.querySelector('meta[name="theme-color"]');
+    if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.append(meta); }
+    if (this._haThemeColor === undefined) this._haThemeColor = meta.content;
+    meta.content = color;
+  }
+  _restoreStatusBar() {
+    if (this._haThemeColor === undefined) return;
+    const meta = document.head.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = this._haThemeColor;
+    this._haThemeColor = undefined;
   }
 
   // ---------- full screen & kiosk (per device) ----------
@@ -1720,6 +1741,7 @@ class Pine3WallPanel extends HTMLElement {
     const themeKey = currentTheme(cfg, this._hass, this._theme);
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
+    this._statusBar(themeKey);
     if (this._styleLight !== light) {
       const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;

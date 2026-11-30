@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+  Pine3 Wall as an app on a phone (PWA). This page is only the way in: it gives the phone the app's name, icon and
+  manifest, and once opened from the home screen it goes straight to the panel (/pine3-wall?kiosk). It holds no data and
+  needs no login; the panel behind it uses the normal Home Assistant login.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pine3 Wall</title>
+<!-- use-credentials: behind a login proxy (e.g. Cloudflare Access) the manifest is only served with the session cookie -->
+<link rel="manifest" href="/pine3_wall_app/files/manifest.json" crossorigin="use-credentials">
+<link rel="icon" type="image/png" href="/pine3_wall_app/files/icon-192.png">
+<link rel="apple-touch-icon" href="/pine3_wall_app/files/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pine3 Wall">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1d0f1f">
+<script>
+  // Opened from the home screen: go to the panel without showing this page.
+  var PANEL = "/pine3-wall?kiosk";
+  if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) location.replace(PANEL);
+</script>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(90% 70% at 55% 35%, #7b4467 0%, transparent 60%), linear-gradient(160deg, #3a1d36, #1d0f1f) fixed;
+    background-color: #1d0f1f;
+    color: #f5efe1;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    box-sizing: border-box; min-height: 100vh;
+  }
+  main { max-width: 420px; width: 100%; text-align: center; }
+  img { width: 112px; height: 112px; border-radius: 26px; box-shadow: 0 12px 40px rgba(0, 0, 0, .35); }
+  h1 { font-size: 28px; font-weight: 600; margin: 20px 0 6px; letter-spacing: -.01em; }
+  p.sub { margin: 0 0 24px; opacity: .75; }
+  ol { text-align: left; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1);
+       border-radius: 18px; padding: 16px 16px 16px 40px; margin: 0 0 24px; }
+  li { margin: 6px 0; }
+  b { color: #f6b83f; font-weight: 600; }
+  a.btn { display: inline-block; background: #f5efe1; color: #2a1a29; text-decoration: none; font-weight: 600;
+          padding: 14px 28px; border-radius: 999px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/pine3_wall_app/files/apple-touch-icon.png" alt="">
+  <h1>Pine3 Wall</h1>
+  <p class="sub" id="sub">Install the panel as an app on this phone.</p>
+  <ol id="steps"></ol>
+  <a class="btn" id="open" href="/pine3-wall?kiosk">Open the panel</a>
+</main>
+<script>
+  (function () {
+    var pt = /^pt/i.test(navigator.language || "");
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var T = pt ? {
+      sub: "Instala o painel como uma app neste telemóvel.",
+      ios: ["Toca em <b>Partilhar</b> (o quadrado com a seta) na barra do Safari.", "Escolhe <b>Adicionar ao ecrã principal</b>.", "Abre o Pine3 Wall a partir do ícone. Entras com o teu utilizador do Home Assistant."],
+      other: ["Abre o menu do browser (<b>⋮</b>).", "Escolhe <b>Instalar app</b> ou <b>Adicionar ao ecrã principal</b>.", "Abre o Pine3 Wall a partir do ícone. Entras com o teu utilizador do Home Assistant."],
+      open: "Abrir o painel"
+    } : {
+      sub: "Install the panel as an app on this phone.",
+      ios: ["Tap <b>Share</b> (the square with the arrow) in Safari's bar.", "Choose <b>Add to Home Screen</b>.", "Open Pine3 Wall from the icon. You sign in with your Home Assistant user."],
+      other: ["Open the browser menu (<b>⋮</b>).", "Choose <b>Install app</b> or <b>Add to Home screen</b>.", "Open Pine3 Wall from the icon. You sign in with your Home Assistant user."],
+      open: "Open the panel"
+    };
+    document.documentElement.lang = pt ? "pt" : "en";
+    document.getElementById("sub").textContent = T.sub;
+    document.getElementById("open").textContent = T.open;
+    document.getElementById("steps").innerHTML = (ios ? T.ios : T.other).map(function (s) { return "<li>" + s + "</li>"; }).join("");
+  })();
+</script>
+</body>
+</html>
