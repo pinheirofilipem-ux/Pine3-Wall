@@ -115,6 +115,39 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
         sub(into, label); into.addView(sb, lp(6))
     }
 
+    // --- Fechadura (como no painel web): um botão redondo grande que tranca / destranca com um toque, e a legenda.
+
+    private fun lockIcon(state: String) = if (state == "locked") "mdi:lock" else "mdi:lock-open-variant"
+    private fun lockAction(state: String) = call("lock", if (state == "locked") "unlock" else "lock")
+    private fun lockBusy(state: String) = state in setOf("locking", "unlocking", "opening", "unavailable")
+
+    /** O botão do cabeçalho: "Destrancar" (com o cadeado aberto) ou "Trancar". */
+    private fun lockPill(state: String) = LinearLayout(act).apply {
+        val locked = state == "locked"
+        gravity = Gravity.CENTER_VERTICAL
+        background = kit.ripple(kit.rounded(kit.cream, 40)); setPadding(kit.dp(16), kit.dp(10), kit.dp(18), kit.dp(10))
+        addView(kit.icon(if (locked) "mdi:lock-open-variant" else "mdi:lock", kit.ink, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(8) })
+        addView(kit.text(Tr.t(if (locked) "Destrancar" else "Trancar"), 16f, kit.ink, 600))
+        isClickable = !lockBusy(state); alpha = if (lockBusy(state)) 0.5f else 1f
+        setOnClickListener { lockAction(state) }
+        Elastic.press(this, 0.94f)
+    }
+
+    private fun lockContent(state: String) {
+        val locked = state == "locked"
+        val busy = lockBusy(state)
+        val big = FrameLayout(act).apply {
+            background = kit.ripple(kit.circle(Color.parseColor(if (locked) "#30D158" else "#FF9F0A")))
+            addView(kit.icon(lockIcon(state), Color.parseColor(if (locked) "#06210F" else "#2A1500"), 64), FrameLayout.LayoutParams(kit.dp(64), kit.dp(64), Gravity.CENTER))
+            isClickable = !busy; alpha = if (busy) 0.5f else 1f
+            setOnClickListener { lockAction(state) }
+            Elastic.press(this, 0.95f)
+        }
+        main.addView(big, LinearLayout.LayoutParams(kit.dp(150), kit.dp(150)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = kit.dp(26) })
+        val cap = if (busy) Fmt.sub(id) else Tr.t(if (locked) "Toca para destrancar" else "Toca para trancar")
+        main.addView(kit.text(cap, 14f, muted).apply { gravity = Gravity.CENTER }, lp(8))
+    }
+
     private fun list(a: JSONObject, k: String) = (0 until (a.optJSONArray(k)?.length() ?: 0)).map { a.optJSONArray(k)!!.getString(it) }
 
     private fun render() {
@@ -127,14 +160,16 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
 
         // cabeçalho
         val hd = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL }
+        val lit = on || d == "lock" // uma fechadura mostra sempre a sua cor (verde trancada, âmbar aberta), como no painel web
         hd.addView(FrameLayout(act).apply {
-            background = kit.circle(if (on) Fmt.accent(this@DeviceSheet.id, kit.accent) else Color.argb(40, 255, 255, 255))
-            addView(kit.icon(Fmt.icon(this@DeviceSheet.id, dev?.kind ?: d), if (on) kit.ink else Color.WHITE, 26), FrameLayout.LayoutParams(kit.dp(26), kit.dp(26), Gravity.CENTER))
+            background = kit.circle(if (lit) Fmt.accent(this@DeviceSheet.id, kit.accent) else Color.argb(40, 255, 255, 255))
+            addView(kit.icon(if (d == "lock") lockIcon(s.state) else Fmt.icon(this@DeviceSheet.id, dev?.kind ?: d), if (lit) kit.ink else Color.WHITE, 26), FrameLayout.LayoutParams(kit.dp(26), kit.dp(26), Gravity.CENTER))
         }, LinearLayout.LayoutParams(kit.dp(52), kit.dp(52)).apply { marginEnd = kit.dp(14) })
         val t = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         t.addView(kit.text(dev?.name ?: Fmt.name(id), 24f, Color.WHITE, 400, display = true))
         t.addView(kit.text(Fmt.sub(id), 15f, muted))
         hd.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
+        if (d == "lock") hd.addView(lockPill(s.state), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = kit.dp(12) })
         hd.addView(kit.roundButton("mdi:close", 44, Color.argb(40, 255, 255, 255), Color.WHITE) { dismiss() })
         content.addView(hd)
 
@@ -206,7 +241,7 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
                 row(main, pill(Tr.t(if (on) "Desligado" else "Ligado"), false) { call("fan", if (on) "turn_off" else "turn_on") }, top = 20)
             }
             "vacuum" -> vacuumContent(s, a)
-            "lock" -> row(main, pill(Tr.t(if (s.state == "locked") "Destrancar" else "Trancar"), false) { call("lock", if (s.state == "locked") "unlock" else "lock") }, top = 20)
+            "lock" -> lockContent(s.state)
             else -> if (Fmt.isToggle(id)) row(main, pill(Tr.t(if (on) "Desligado" else "Ligado"), false) { Fmt.tap(id) }, top = 20)
         }
         if (d != "vacuum") deviceSection()

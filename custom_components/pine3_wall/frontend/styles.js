@@ -728,9 +728,6 @@ a.pill{color:inherit;text-decoration:none}
 .lockbig{all:unset;cursor:pointer;display:grid;place-items:center;width:150px;height:150px;border-radius:50%;margin:26px auto 8px;background:#ff9f0a;color:#2a1500;transition:transform .12s,background .25s}
 .lockbig.ok{background:#30d158;color:#06210f}.lockbig ha-icon{--mdc-icon-size:64px}.lockbig:active{transform:scale(.95)}.lockbig[disabled]{opacity:.5;pointer-events:none}
 .lockcap{text-align:center;color:var(--muted);font-size:14px}
-/* two-tap unlock: the first tap arms (amber), the second opens */
-.tile.arm{background:#ff9f0a!important;color:#2a1500;border-color:transparent}.tile.arm .st{color:rgba(42,21,0,.8)}.tile.arm [data-lk]{background:#2a1500!important;color:#ff9f0a}
-.lockbig.arm{background:#fff;color:#2a1500;box-shadow:0 0 0 6px #ff9f0a}
 /* camera card: last picture seen here (or the icon) and a play button; it never streams by itself */
 .tile.camt{grid-column:span 2;overflow:hidden;background-color:rgba(0,0,0,.25)}
 .camt-bg{position:absolute;inset:0;background-size:cover;background-position:center}
