@@ -41,6 +41,9 @@ function tempColor(v) {
 }
 
 
+/** The last home model received in this page: a panel built again (or a failed fetch) starts from it, not from defaults. */
+let lastModel = null;
+
 /**
  * Makes element `a` look like `b` (same tag), keeping a's nodes where the tags match: their scroll, loaded pictures,
  * icons and focus survive. Children are matched by position, which suits a window redrawn from the same template.
@@ -84,7 +87,11 @@ class Pine3WallPanel extends HTMLElement {
     this._tick = setInterval(() => this._onTick(), 15000);
     this._onFs = () => this._render();
     document.addEventListener("fullscreenchange", this._onFs);
-    this._onVis = () => { if (document.visibilityState === "visible") { this._applyWakeLock(); this._insets(); } };
+    this._onVis = () => {
+      if (document.visibilityState !== "visible") return;
+      this._applyWakeLock(); this._insets();
+      if (this._retryT && this._hass) this._connect(); // back in the app with the model still missing: ask now
+    };
     document.addEventListener("visibilitychange", this._onVis);
     // per-device kiosk options (and ?kiosk in the URL) hide the Home Assistant sidebar
     const kiosk = /[?&#]kiosk\b/.test(location.search + location.hash);
@@ -108,13 +115,15 @@ class Pine3WallPanel extends HTMLElement {
     this._restorePage();
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = null;
+    clearTimeout(this._retryT); this._retryT = null;
     this._connecting = false;
   }
   set narrow(n) { this._narrow = n; }
   set hass(h) {
     const prev = this._hass;
     this._hass = h;
-    if (!this._connecting) this._connect();
+    // a new connection (Home Assistant logged in again after a long pause): follow the model on that one
+    if (!this._connecting || (prev && prev.connection !== h.connection)) this._connect();
     if (prev) this._bellCheck(prev, h);
     if (this._camOv) this._camUpdate();
     if (this._bellOv) { this._bellSide(); this._bellPic(); }
@@ -187,17 +196,39 @@ class Pine3WallPanel extends HTMLElement {
 
   // ---------- data ----------
   // The home model is built server-side (discovery.py) and pushed on registry changes.
+  /**
+   * Fetches the home model and follows its updates. If that fails — typically an app coming back after a while in the
+   * background, before Home Assistant has reconnected — the panel keeps the last model it had (colours, layout…) and
+   * tries again: when the connection is back, when the app is shown again, and every few seconds. It used to drop the
+   * model and never ask again, so the panel stayed with the default look until the app was restarted.
+   */
   async _connect() {
     this._connecting = true;
+    clearTimeout(this._retryT); this._retryT = null;
     try {
-      this._model = await this._hass.callWS({ type: "pine3_wall/home" });
-      if (this._model.settings?.theme) this._theme = this._model.settings.theme;
-      this._unsub = this._hass.connection.subscribeMessage((m) => { this._model = m; if (!this._drag) this._passiveRender(); }, { type: "pine3_wall/subscribe" });
+      const m = await this._hass.callWS({ type: "pine3_wall/home" });
+      this._model = lastModel = m;
+      this._retryN = 0;
+      if (m.settings?.theme) this._theme = m.settings.theme;
+      this._unsub?.then?.((u) => u()).catch(() => {});
+      this._unsub = this._hass.connection.subscribeMessage((x) => { this._model = lastModel = x; if (!this._drag) this._passiveRender(); }, { type: "pine3_wall/subscribe" });
     } catch (err) {
-      console.warn("Pine3 Wall: API unavailable, using local discovery", err);
-      this._model = null;
+      console.warn("Pine3 Wall: home model unavailable, trying again", err);
+      this._model ||= lastModel;
+      this._retryLater();
     }
     this._render();
+  }
+  _retryLater() {
+    if (!this.isConnected) { this._connecting = false; return; }
+    const conn = this._hass?.connection;
+    if (conn && this._readyConn !== conn) {
+      this._readyConn = conn;
+      conn.addEventListener?.("ready", () => { if (this._retryT && this.isConnected) this._connect(); });
+    }
+    const wait = Math.min(30000, 2000 * 2 ** (this._retryN || 0));
+    this._retryN = (this._retryN || 0) + 1;
+    this._retryT = setTimeout(() => { if (this.isConnected) this._connect(); }, wait);
   }
 
   _saved() { return { ...clone(DEFAULTS), ...(this._model?.settings || store.get("settings", {})) }; }
