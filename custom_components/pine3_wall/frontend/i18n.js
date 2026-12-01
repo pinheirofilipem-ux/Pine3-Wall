@@ -134,6 +134,7 @@ export const EN = {
   "A ordem, os escondidos, o tamanho dos cartões, as secções do início e a dock dos tablets mudam-se no Editor de layout. Estas opções só mudam o layout automático.": "The tablets' order, hidden items, card sizes, home sections and dock are changed in the Layout editor. These options only change the automatic layout.",
   "Arrasta os cartões para os mudar de lugar.": "Drag the cards to move them.",
   "Editor de layout": "Layout editor",
+  "Menu do Home Assistant": "Home Assistant menu",
   "Layout": "Layout",
   "Layout dos tablets": "Tablet layout",
   "Abrir o editor": "Open the editor",

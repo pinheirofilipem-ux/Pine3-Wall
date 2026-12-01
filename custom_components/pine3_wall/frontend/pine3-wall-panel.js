@@ -84,13 +84,13 @@ class Pine3WallPanel extends HTMLElement {
     this._tick = setInterval(() => this._onTick(), 15000);
     this._onFs = () => this._render();
     document.addEventListener("fullscreenchange", this._onFs);
-    this._onVis = () => { if (document.visibilityState === "visible") this._applyWakeLock(); };
+    this._onVis = () => { if (document.visibilityState === "visible") { this._applyWakeLock(); this._insets(); } };
     document.addEventListener("visibilitychange", this._onVis);
     // per-device kiosk options (and ?kiosk in the URL) hide the Home Assistant sidebar
     const kiosk = /[?&#]kiosk\b/.test(location.search + location.hash);
     if (kiosk || store.get("hide_sidebar", false)) this._dockSidebar(true);
     this._applyWakeLock();
-    this._onResize = () => { this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
+    this._onResize = () => { this._insets(); this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
     window.addEventListener("resize", this._onResize);
     // the panel's fonts change the width of text: rows fitted before they loaded ("+2" on a line of its own) are fitted again
     document.fonts?.addEventListener?.("loadingdone", this._onResize);
@@ -863,6 +863,8 @@ class Pine3WallPanel extends HTMLElement {
   }
 
   // ---------- the page around the panel (installed app, iOS bounce) ----------
+  /** A phone-sized screen (the phone layout of styles.js). */
+  _phone() { return window.matchMedia?.("(max-width:720px)").matches; }
   _standalone() { return !!(navigator.standalone || window.matchMedia?.("(display-mode: standalone)").matches); }
   /**
    * The page behind the panel takes the background's colour while the panel shows: what iOS reveals when a page
@@ -877,13 +879,48 @@ class Pine3WallPanel extends HTMLElement {
     const html = document.documentElement;
     if (this._haPage === undefined) this._haPage = html.style.backgroundColor;
     html.style.backgroundColor = color;
+    this._pageSet = html.style.backgroundColor;
+    // Home Assistant sets the page's colour again whenever it applies its theme (coming back to the app, for one): what
+    // shows under the status bar turned its grey again. Put ours back, and keep its colour for when the panel closes.
+    this._htmlObs ||= new MutationObserver(() => {
+      if (!this._pageCol || html.style.backgroundColor === this._pageSet) return;
+      this._haPage = html.style.backgroundColor;
+      html.style.backgroundColor = this._pageCol;
+      this._pageSet = html.style.backgroundColor;
+    });
+    this._htmlObs.observe(html, { attributes: true, attributeFilter: ["style"] });
     if (!this._standalone()) return;
     let meta = document.head.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.append(meta); }
     if (this._haThemeColor === undefined) this._haThemeColor = meta.content;
     meta.content = color;
   }
+  /**
+   * The safe areas (status bar / notch, home indicator) still to cover once Home Assistant has placed the panel.
+   * Home Assistant may already leave the space above the panel, or above the layer that fixed elements use, depending
+   * on the app and the version: covering it again left a large gap above the panel. A fixed probe reads the insets
+   * (Home Assistant's variables, set by the Companion app, else env()) and where that layer starts.
+   */
+  _insets() {
+    let pr = this._insetProbe;
+    if (!pr) {
+      pr = this._insetProbe = document.createElement("div");
+      pr.style.cssText = "position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden;pointer-events:none;box-sizing:border-box;" +
+        "padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))";
+      this.shadowRoot.append(pr);
+    }
+    const cs = getComputedStyle(pr), top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
+    const r = pr.getBoundingClientRect();
+    if (!r.height) return;
+    const fixTop = Math.max(0, r.top), fixBottom = Math.max(0, window.innerHeight - r.bottom);
+    // where the panel starts on the page (the most seen: a scrolled page would make it look higher)
+    const at = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0);
+    this._hostTop = Math.max(this._hostTop || 0, at);
+    const vals = { "--p3-sat": Math.max(0, top - this._hostTop), "--p3-fsat": Math.max(0, top - fixTop), "--p3-fsab": Math.max(0, bottom - fixBottom), "--p3-fixtop": fixTop };
+    for (const [k, v] of Object.entries(vals)) if (this.style.getPropertyValue(k) !== `${v}px`) this.style.setProperty(k, `${v}px`);
+  }
   _restorePage() {
+    this._htmlObs?.disconnect();
     if (this._haPage !== undefined) document.documentElement.style.backgroundColor = this._haPage;
     const meta = document.head.querySelector('meta[name="theme-color"]');
     if (meta && this._haThemeColor !== undefined) meta.content = this._haThemeColor;
@@ -1611,6 +1648,7 @@ class Pine3WallPanel extends HTMLElement {
   _mainMenu() {
     if (this._pop && this._popAnchor === this._moreEl) return this._closePop();
     const items = [];
+    if (this._narrow && this._phone()) items.push(["mdi:home-assistant", t("Menu do Home Assistant"), () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }))]);
     if (["home", "rooms", "room"].includes(this._view)) items.push(["mdi:pencil-outline", t("Editar ecrã"), () => this._startEdit()]);
     items.push(["mdi:view-dashboard-edit-outline", t("Editor de layout"), () => openEditor(this)]);
     items.push(["mdi:cog-outline", t("Definições"), () => this._openSettings()]);
@@ -1731,8 +1769,9 @@ class Pine3WallPanel extends HTMLElement {
     else if (this._view === "house") body = houseView(this, rooms);
     else body = this._homeView(rooms);
 
-    const header = (this._narrow || this._view === "room") && this._view !== "settings" ? `<header>
-      ${this._narrow ? `<div class="iconbtn" data-act="menu"><ha-icon icon="mdi:menu"></ha-icon></div>` : ""}
+    // phones: the Home Assistant menu is in ⋮, so only a room (its back button) has a header row
+    const header = ((this._narrow && !this._phone()) || this._view === "room") && this._view !== "settings" ? `<header>
+      ${this._narrow && !this._phone() ? `<div class="iconbtn" data-act="menu"><ha-icon icon="mdi:menu"></ha-icon></div>` : ""}
       ${this._view === "room" ? `<div class="iconbtn" data-act="back"><ha-icon icon="mdi:chevron-left"></ha-icon></div>` : ""}
       <div class="sp"></div>
     </header>` : "";
@@ -1775,6 +1814,7 @@ class Pine3WallPanel extends HTMLElement {
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
     this._pageColor(themeKey);
+    this._insets();
     if (this._styleLight !== light) {
       const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;
