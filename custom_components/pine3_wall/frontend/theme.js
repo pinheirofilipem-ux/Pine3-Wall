@@ -42,6 +42,11 @@ const LIGHT_FIXES = `
 .rc.media.pic .art{opacity:.8}
 .bg::after{background:none}
 .ov{background:rgba(236,230,226,.42)}
+/* the camera's picture area stays black: its "connecting" text and spinner stay light on it */
+.cam-wait{color:rgba(255,255,255,.75)}
+.cam-wait::after{border-color:rgba(255,255,255,.18);border-top-color:rgba(255,255,255,.85)}
+.camov{background:rgba(236,230,226,.6)}
+.camov .sheet.cam{background:var(--sheen),rgb(250,247,243)}
 /* small surfaces on the near-white sheets and panels: a faint ink instead of white on white */
 .sheet .sh-x,.sheet .more button,.sheet .round,.sheet .mini,.sheet .vac-b:not(.act),.sheet .vac-sec,.sheet .dv-r,.sheet .dv-c,.sheet .dv-t:not(.on),.sheet .dv-sel,.sheet .fh,
 .sheet .vslider,.sheet .hslider,.sheet .pill:not(.act):not(.solid),.sheet .seg .pill:not(.solid){background:rgba(33,24,38,.06)}

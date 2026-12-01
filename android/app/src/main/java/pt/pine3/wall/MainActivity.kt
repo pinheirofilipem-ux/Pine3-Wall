@@ -308,7 +308,14 @@ class MainActivity : Activity(), Nav {
 
     // --- Navegação
 
-    override fun openRoom(room: Room) { roomId = room.id; rebuild() }
+    /** Uma divisão pertence à secção Divisões: a dock passa para lá e "voltar" leva à lista de divisões. */
+    override fun openRoom(room: Room) {
+        if (tab != "rooms" && "rooms" in dockKeys()) {
+            tab = "rooms"
+            dockView?.setActive(dockKeys().indexOf("rooms"), animate = true)
+        }
+        roomId = room.id; rebuild()
+    }
     override fun back() { roomId = null; rebuild() }
     override fun openSettings() { startActivity(Intent(this, SettingsActivity::class.java)) }
 

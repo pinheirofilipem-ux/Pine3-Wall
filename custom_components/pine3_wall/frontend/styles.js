@@ -913,4 +913,12 @@ a.pill{color:inherit;text-decoration:none}
 /* an icon holds its place before it has drawn itself: a redraw on a state update no longer makes the page or a window
    shorter for a moment (which made them jump when scrolled to the end) */
 ha-icon{min-width:var(--mdc-icon-size,24px);min-height:var(--mdc-icon-size,24px)}
+
+/* the dock follows a finger sliding along it (_bindDockSlide): the page doesn't take that gesture */
+.dock{touch-action:none}
+/* the camera window: a spinner until the first picture or frame (.cam-v.on), then the picture alone */
+.cam-wait::after{content:"";width:26px;height:26px;margin-top:4px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:rgba(255,255,255,.85);animation:camspin .9s linear infinite}
+@keyframes camspin{to{transform:rotate(360deg)}}
+.cam-v.on .cam-wait{display:none}
+.camov .sheet.cam{background:var(--sheen),rgba(30,24,36,1)}
 `;

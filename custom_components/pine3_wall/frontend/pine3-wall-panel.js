@@ -410,7 +410,10 @@ class Pine3WallPanel extends HTMLElement {
     if (nav._key !== key) {
       nav.querySelectorAll("button").forEach((b) => b.remove());
       nav.insertAdjacentHTML("beforeend", items.map(([k, icon, label]) => `<button data-dock="${k}"><ha-icon icon="${icon}"></ha-icon><span>${t(label)}</span></button>`).join(""));
-      nav.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { this._edit = null; this._go(b.dataset.dock); }));
+      nav.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+        if (this._dockSlid) { this._dockSlid = false; return; } // the end of a slide along the dock, already handled
+        this._edit = null; this._go(b.dataset.dock);
+      }));
       nav._key = key;
       this._blobAt = null;
     }
@@ -491,6 +494,32 @@ class Pine3WallPanel extends HTMLElement {
     if (!anim) { void blob.offsetWidth; blob.style.transition = ""; }
   }
 
+  /**
+   * Sliding a finger along the dock moves the highlight from view to view and opens the one where the finger lifts,
+   * as on the wall app. A tap still works as before.
+   */
+  _bindDockSlide(nav) {
+    let x0 = 0, slid = false, cur = null, id = null;
+    const under = (x) => [...nav.querySelectorAll("button")].find((b) => { const r = b.getBoundingClientRect(); return x >= r.left && x <= r.right; });
+    const mark = (b) => { nav.querySelectorAll("button").forEach((x) => x.classList.toggle("act", x === b)); this._placeBlob(true); };
+    nav.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" || id != null) return; id = e.pointerId; x0 = e.clientX; slid = false; cur = null; });
+    nav.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      if (!slid && Math.abs(e.clientX - x0) < 10) return;
+      slid = true;
+      const b = under(e.clientX);
+      if (b && b !== cur) { cur = b; mark(b); }
+    });
+    nav.addEventListener("pointerup", (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!slid) return;
+      this._dockSlid = true; // the button under the first touch gets a click too: ignore it
+      setTimeout(() => { this._dockSlid = false; }, 400);
+      if (cur) { this._edit = null; this._go(cur.dataset.dock); }
+    });
+    nav.addEventListener("pointercancel", (e) => { if (e.pointerId !== id) return; id = null; if (slid) this._updateDock(this._cfg()); });
+  }
   _go(view, room = null) {
     this._view = view;
     if (room) this._room = room;
@@ -591,18 +620,7 @@ class Pine3WallPanel extends HTMLElement {
         <button class="sh-x" data-camx title="${t("Fechar")}" aria-label="${t("Fechar")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
       <div class="cam-v"><div class="cam-wait"><ha-icon icon="mdi:cctv"></ha-icon>${t("A ligar à câmara…")}</div><div class="cam-bar"><span><ha-icon icon="mdi:timer-outline"></ha-icon><b class="cam-left"></b></span></div></div>
       <div class="cam-side"></div></div>`;
-    const v = ov.querySelector(".cam-v");
-    let el;
-    if (customElements.get("ha-camera-stream")) {
-      el = document.createElement("ha-camera-stream");
-      el.hass = this._hass; el.stateObj = this._s(id); el.muted = true; el.controls = false;
-    } else {
-      el = document.createElement("img");
-      el.alt = "";
-      el.src = `/api/camera_proxy_stream/${id}?token=${encodeURIComponent(this._s(id).attributes.access_token || "")}`;
-    }
-    el.className = "cam-s";
-    v.prepend(el);
+    this._camStart(ov, id);
     ov.addEventListener("click", (ev) => {
       if (ev.target === ov || ev.target.closest("[data-camx]")) return this._closeCam();
       if (ev.target.closest("[data-camplus]")) { this._camEnd = Math.min(Date.now() + 600000, Math.max(this._camEnd, Date.now()) + 120000); return this._camTick(); }
@@ -619,6 +637,62 @@ class Pine3WallPanel extends HTMLElement {
     this._camSide();
     this._camTick();
     this._camTimer = setInterval(() => this._camTick(), 1000);
+  }
+  /**
+   * What the camera window shows. Safari (the iPhone app) plays the camera's HLS stream itself when the camera has one;
+   * otherwise, and if the stream doesn't start, a picture a second like the wall app (it works through any tunnel or
+   * proxy). Other browsers keep Home Assistant's own player. "Connecting…" stays until the first picture or frame.
+   */
+  async _camStart(ov, id) {
+    const v = ov.querySelector(".cam-v");
+    const live = () => this._camOv === ov;
+    const shown = () => v.classList.add("on");
+    const pictures = () => {
+      if (!live()) return;
+      const img = document.createElement("img");
+      img.className = "cam-s"; img.alt = "";
+      v.prepend(img);
+      const next = () => {
+        if (!live()) return;
+        const pic = this._s(id)?.attributes.entity_picture || `/api/camera_proxy/${id}`;
+        const pre = new Image();
+        pre.onload = () => { if (!live()) return; img.src = pre.src; shown(); this._camPicT = setTimeout(next, 1000); };
+        pre.onerror = () => { if (live()) this._camPicT = setTimeout(next, 2000); };
+        pre.src = `${pic}${pic.includes("?") ? "&" : "?"}_=${Date.now()}`;
+      };
+      next();
+    };
+    const vid = document.createElement("video");
+    if (vid.canPlayType("application/vnd.apple.mpegurl")) {
+      try {
+        const caps = await this._hass.callWS({ type: "camera/capabilities", entity_id: id });
+        if (!live()) return;
+        if ((caps?.frontend_stream_types || []).includes("hls")) {
+          const { url } = await this._hass.callWS({ type: "camera/stream", entity_id: id, format: "hls" });
+          if (!live()) return;
+          vid.className = "cam-s"; vid.muted = true; vid.autoplay = true; vid.playsInline = true;
+          vid.setAttribute("playsinline", ""); vid.setAttribute("muted", "");
+          const giveUp = () => { clearTimeout(this._camVidT); vid.removeAttribute("src"); vid.load(); vid.remove(); pictures(); };
+          this._camVidT = setTimeout(giveUp, 12000);
+          vid.addEventListener("playing", () => { clearTimeout(this._camVidT); shown(); }, { once: true });
+          vid.addEventListener("error", giveUp, { once: true });
+          vid.src = url;
+          v.prepend(vid);
+          vid.play?.().catch(() => {});
+          return;
+        }
+      } catch (e) { console.warn("Pine3 Wall: camera stream", e); }
+      return pictures();
+    }
+    if (customElements.get("ha-camera-stream")) {
+      const el = document.createElement("ha-camera-stream");
+      el.hass = this._hass; el.stateObj = this._s(id); el.muted = true; el.controls = false;
+      el.className = "cam-s";
+      v.prepend(el);
+      shown();
+      return;
+    }
+    pictures();
   }
   /** Opens a door beside the camera with one tap (button press or unlock), then the window closes by itself. */
   _camDoor(d) {
@@ -668,7 +742,10 @@ class Pine3WallPanel extends HTMLElement {
     if (!this._camOv) return;
     const id = this._camId;
     clearInterval(this._camTimer);
+    clearTimeout(this._camPicT); clearTimeout(this._camVidT);
     window.removeEventListener("keydown", this._camKeyFn);
+    const vid = this._camOv.querySelector("video");
+    if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); } // stop downloading the stream
     this._camOv.remove();
     this._camOv = null;
     this._camDone = null;
@@ -880,6 +957,9 @@ class Pine3WallPanel extends HTMLElement {
     if (this._haPage === undefined) this._haPage = html.style.backgroundColor;
     html.style.backgroundColor = color;
     this._pageSet = html.style.backgroundColor;
+    // iOS bounces the page past its ends: the dock (fixed inside Home Assistant's layout) went down with it
+    if (this._haOverscroll === undefined) this._haOverscroll = html.style.overscrollBehaviorY;
+    html.style.overscrollBehaviorY = "none";
     // Home Assistant sets the page's colour again whenever it applies its theme (coming back to the app, for one): what
     // shows under the status bar turned its grey again. Put ours back, and keep its colour for when the panel closes.
     this._htmlObs ||= new MutationObserver(() => {
@@ -911,7 +991,8 @@ class Pine3WallPanel extends HTMLElement {
     }
     const cs = getComputedStyle(pr), top = parseFloat(cs.paddingTop) || 0, bottom = parseFloat(cs.paddingBottom) || 0;
     const r = pr.getBoundingClientRect();
-    if (!r.height) return;
+    const sc = document.scrollingElement;
+    if (!r.height || (sc && (sc.scrollTop < 0 || sc.scrollTop > sc.scrollHeight - sc.clientHeight + 1))) return; // mid-bounce
     const fixTop = Math.max(0, r.top), fixBottom = Math.max(0, window.innerHeight - r.bottom);
     // where the panel starts on the page (the most seen: a scrolled page would make it look higher)
     const at = this.getBoundingClientRect().top + (document.scrollingElement?.scrollTop || 0);
@@ -922,6 +1003,8 @@ class Pine3WallPanel extends HTMLElement {
   _restorePage() {
     this._htmlObs?.disconnect();
     if (this._haPage !== undefined) document.documentElement.style.backgroundColor = this._haPage;
+    if (this._haOverscroll !== undefined) document.documentElement.style.overscrollBehaviorY = this._haOverscroll;
+    this._haOverscroll = undefined;
     const meta = document.head.querySelector('meta[name="theme-color"]');
     if (meta && this._haThemeColor !== undefined) meta.content = this._haThemeColor;
     this._haPage = this._haThemeColor = this._pageCol = undefined;
@@ -1807,6 +1890,7 @@ class Pine3WallPanel extends HTMLElement {
       this._dockEl = root.querySelector(".dock");
       new ResizeObserver(() => this._placeBlob(false)).observe(this._dockEl); // fonts loading, window size…
       this._bindSwipe(this._app);
+      this._bindDockSlide(this._dockEl);
       document.fonts?.ready?.then(() => { if (this._dockEl) { this._dockEl._fit = null; this._fitDock(); this._placeBlob(false); this._fitRows(); this._fitDays(); this._fillHome(); } });
     }
     // appearance: a fixed theme, or the day / night one by the sun; light themes get the light stylesheet
@@ -2685,7 +2769,8 @@ class Pine3WallPanel extends HTMLElement {
       root.querySelector("[data-saver]")?.addEventListener("click", () => { this._saver = false; this._lastActivity = Date.now(); this._render(); });
       return;
     }
-    on('[data-act="back"]', () => { this._edit = null; this._go("home"); });
+    // a room belongs to the Rooms section (the dock shows it): back goes to the list of rooms
+    on('[data-act="back"]', () => { this._edit = null; this._go(this._dockKeys().includes("rooms") ? "rooms" : "home"); });
     on('[data-act="menu"]', () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })));
     on('[data-act="settings"]', () => this._openSettings());
     on("[data-editstart]", () => this._startEdit());
