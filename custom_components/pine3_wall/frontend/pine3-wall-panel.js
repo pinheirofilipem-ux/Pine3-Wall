@@ -40,6 +40,27 @@ function tempColor(v) {
   return `rgb(${stops[stops.length - 1][1]})`;
 }
 
+
+/**
+ * Makes element `a` look like `b` (same tag), keeping a's nodes where the tags match: their scroll, loaded pictures,
+ * icons and focus survive. Children are matched by position, which suits a window redrawn from the same template.
+ * The field being typed in keeps what the user typed.
+ */
+function morph(a, b, focused) {
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  if ((a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT") && a !== focused && a.value !== b.value) a.value = b.value;
+  const ac = [...a.childNodes], bc = [...b.childNodes];
+  bc.forEach((y, i) => {
+    const x = ac[i];
+    if (!x) a.append(y);
+    else if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) x.replaceWith(y);
+    else if (x.nodeType === Node.ELEMENT_NODE) morph(x, y, focused);
+    else if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+  });
+  for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+}
+
 class Pine3WallPanel extends HTMLElement {
   constructor() {
     super();
@@ -1761,8 +1782,8 @@ class Pine3WallPanel extends HTMLElement {
     }
     if (this._viewKey !== viewKey) this._closePop();
     this._viewKey = viewKey;
-    this._app.innerHTML = `<div class="bg" style="background:${THEMES[themeKey] || THEMES.ameixa}"></div>
-      <div class="wrap ${vin} ${this._view === "room" ? "roomv" : ""} ${cfg.layout === "list" ? "as-list" : ""} ${this._edit ? "editing" : ""}">${header}${body}</div>${editBar}${this._saver ? this._saverView(rooms) : this._modalView()}`;
+    this._setApp(`<div class="bg" style="background:${THEMES[themeKey] || THEMES.ameixa}"></div>
+      <div class="wrap ${vin} ${this._view === "room" ? "roomv" : ""} ${cfg.layout === "list" ? "as-list" : ""} ${this._edit ? "editing" : ""}">${header}${body}</div>${editBar}${this._saver ? this._saverView(rooms) : this._modalView()}`);
     for (const [sel, pos] of scrolls) root.querySelectorAll(sel).forEach((e, k) => { if (pos[k]) { e.scrollTop = pos[k][0]; e.scrollLeft = pos[k][1]; } });
     this._updateDock(cfg);
     this._moreEl.hidden = this._view === "settings" || this._view === "layout" || !!this._edit;
@@ -1771,9 +1792,11 @@ class Pine3WallPanel extends HTMLElement {
     this._fitRows();
     this._fitDays();
     this._fillHome();
-    if (this._view === "settings") this._bindSettings();
-    else if (this._view === "layout") bindEditor(this);
-    else this._bind(rooms);
+    this._bindRedrawn(() => {
+      if (this._view === "settings") this._bindSettings();
+      else if (this._view === "layout") bindEditor(this);
+      else this._bind(rooms);
+    });
     if (typing) {
       const f = root.querySelector(typing.sel);
       if (f) { f.value = typing.value; f.focus(); try { f.setSelectionRange(typing.start, typing.end); } catch { /* not a text field */ } }
@@ -2576,6 +2599,43 @@ class Pine3WallPanel extends HTMLElement {
       <div class="hd"><div class="ic"><ha-icon icon="${this._icon(id)}"></ha-icon></div><div style="flex:1;min-width:0"><div class="nm">${esc(this._name(id))}</div><div class="st">${esc(this._stateText(id))}</div></div>
       ${d === "lock" ? `<button class="pill act" data-toggle><ha-icon icon="mdi:lock${s.state === "locked" ? "-open-variant" : ""}"></ha-icon>${s.state === "locked" ? (this._armed(id) ? t("Confirmar") : t("Destrancar")) : t("Trancar")}</button>` : canToggle ? `<button class="pill ${on ? "act" : ""}" data-toggle>${on ? t("Desligar") : t("Ligar")}</button>` : ""}<button class="sh-x" data-closex title="${t("Fechar")}" aria-label="${t("Fechar")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
       ${cols ? `<div class="sh-main">${left}${more}</div><div class="sh-side">${right}</div>` : `${content}${device}${more}`}</div></div>`;
+  }
+
+  /**
+   * Redraws the screen. An open window that stays open (no "enter") is updated in place instead of being rebuilt: a
+   * rebuilt window starts shorter for a moment (icons and pictures load afresh), so its scroll jumped on every
+   * state update, the pictures flickered and the camera or the vacuum's map reloaded.
+   */
+  _setApp(html) {
+    const app = this._app, kept = (c) => c.classList.contains("ov") || c.classList.contains("saver");
+    const old = [...app.children].find(kept);
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const neu = [...tpl.content.children].find(kept); // (:scope means nothing in a fragment)
+    // the screensaver too: rebuilt, its clock's slow drift started over and the clock jumped on every update
+    if (!old || !neu || neu.classList.contains("enter") || old.className.split(" ")[0] !== neu.className.split(" ")[0]) { app.replaceChildren(tpl.content); return; }
+    const nodes = [...tpl.content.childNodes], i = nodes.indexOf(neu);
+    morph(old, neu, this.shadowRoot.activeElement);
+    for (const c of [...app.childNodes]) if (c !== old) c.remove();
+    old.before(...nodes.slice(0, i));
+    old.after(...nodes.slice(i + 1));
+  }
+  /**
+   * Runs the binding of a redraw. Listeners it adds to redrawn elements are removed before the next binding, so an
+   * element kept by _setApp doesn't collect a second copy of each (a tap would act twice).
+   */
+  _bindRedrawn(fn) {
+    this._bindAc?.abort();
+    const ac = (this._bindAc = new AbortController()), app = this._app;
+    const proto = EventTarget.prototype, orig = proto.addEventListener;
+    proto.addEventListener = function (type, cb, opts) {
+      if (this instanceof Node && this !== app && app.contains(this)) {
+        if (opts == null || typeof opts === "boolean") opts = { capture: !!opts, signal: ac.signal };
+        else if (!opts.signal) opts = { ...opts, signal: ac.signal };
+      }
+      return orig.call(this, type, cb, opts);
+    };
+    try { fn(); } finally { proto.addEventListener = orig; }
   }
 
   _bind() {

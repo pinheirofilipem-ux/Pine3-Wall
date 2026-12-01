@@ -900,4 +900,8 @@ a.pill{color:inherit;text-decoration:none}
   .rchips{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px;scroll-padding:0 16px}
   .rchips>*:last-child{margin-right:16px}
 }
+
+/* an icon holds its place before it has drawn itself: a redraw on a state update no longer makes the page or a window
+   shorter for a moment (which made them jump when scrolled to the end) */
+ha-icon{min-width:var(--mdc-icon-size,24px);min-height:var(--mdc-icon-size,24px)}
 `;
