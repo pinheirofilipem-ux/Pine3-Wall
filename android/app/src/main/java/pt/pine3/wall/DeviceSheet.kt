@@ -27,7 +27,9 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
     private val redraw = Runnable { render() }
     private var dragging = false
     private var openSel: String? = null
-    private val wide = kit.wdp >= 820f
+    /** Uma fechadura cabe numa janela estreita, de uma coluna, como no painel web num telemóvel. */
+    private val narrow = Fmt.domain(id) == "lock"
+    private val wide = kit.wdp >= 820f && !narrow
     /** Luzes, TVs/leitores e tomadas/interruptores: uma coluna estreita (cabeçalho, barra, cores, leituras e o botão grande de ligar). */
     private var compact = Fmt.domain(id) in setOf("light", "media_player", "switch", "input_boolean")
     private var pickerOpen = false
@@ -59,7 +61,7 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
         this.card = card
         val root = FrameLayout(act).apply {
             setBackgroundColor(Color.argb(150, 10, 4, 12)); isClickable = true; setOnClickListener { dismiss() }
-            addView(card, FrameLayout.LayoutParams(kit.dp(if (compact) kit.clamp(300f, kit.wdp - 32f, 400f) else kit.clamp(320f, kit.wdp - 48f, 1350f)), -2, Gravity.CENTER))
+            addView(card, FrameLayout.LayoutParams(kit.dp(if (compact) kit.clamp(300f, kit.wdp - 32f, 400f) else if (narrow) kit.clamp(300f, kit.wdp - 32f, 460f) else kit.clamp(320f, kit.wdp - 48f, 1350f)), -2, Gravity.CENTER))
         }
         dialog.setContentView(root)
         dialog.window?.apply {
@@ -473,10 +475,9 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
     /** As outras entidades do dispositivo: leituras (sensores), alternadores, opções e controlos. */
     private fun deviceSection(only: List<String>? = null, into: LinearLayout = side) {
         // Como a secção "Entidades" do painel: configuração e diagnóstico (reiniciar, velocidade do efeito, tipo de fita...) ficam escondidos, a não ser que os tenhas ativado.
-        val allEnts = Ha.home?.rooms.orEmpty().flatMap { it.entities }.associateBy { it.id }
-        val shownIds = Ha.home?.settings?.optJSONArray("shown")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty()
+        // Todas as entidades do dispositivo, como no painel web (o servidor já deixa de fora as escondidas no Home Assistant):
+        // as de configuração (modo de funcionamento, tranca automática, limites...) também se mudam daqui.
         val all = (only ?: dev?.members.orEmpty()).filter {
-            val ent = allEnts[it]; if (only == null && ent != null && (ent.category || ent.haHidden) && it !in shownIds) return@filter false
             val st = Fmt.state(it); st != null && st.state != "unavailable" && Fmt.domain(it) != "image" &&
                 !(Fmt.domain(it) == "button" && st.attrs.optString("device_class") == "identify") &&
                 !Regex("power[_ ]?on[_ ]?(behaviou?r|state)|startup[_ ]?on[_ ]?off", RegexOption.IGNORE_CASE).containsMatchIn((it + " " + st.attrs.optString("friendly_name")).replace("-", "_"))
@@ -536,10 +537,27 @@ class DeviceSheet(private val act: Activity, private val kit: Kit, private val i
             into.addView(g, lp(10))
         }
         other.forEach { e ->
-            val r = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL; background = kit.rounded(Color.argb(24, 255, 255, 255), 16); setPadding(kit.dp(14), kit.dp(10), kit.dp(14), kit.dp(10)) }
+            val dom = Fmt.domain(e)
+            val r = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL; background = kit.rounded(Color.argb(24, 255, 255, 255), 16); setPadding(kit.dp(14), kit.dp(8), kit.dp(10), kit.dp(8)); minimumHeight = kit.dp(56) }
+            r.addView(kit.icon(Fmt.icon(e, dom), Color.WHITE, 20), LinearLayout.LayoutParams(kit.dp(20), kit.dp(20)).apply { marginEnd = kit.dp(12) })
             r.addView(kit.text(nm(e), 15f, Color.WHITE).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
-            if (Fmt.domain(e) == "button") { r.addView(pill(Tr.t("Executar"), false) { Ha.call("button", "press", listOf(e)) }) }
-            else r.addView(kit.text(Fmt.sub(e), 15f, muted, 600))
+            when (dom) {
+                "button" -> r.addView(pill(Tr.t("Executar"), false) { Ha.call("button", "press", listOf(e)) })
+                // um número muda-se aos passos, entre o mínimo e o máximo (como no painel web)
+                "number", "input_number" -> {
+                    fun step(dir: Int) {
+                        val st = Fmt.state(e) ?: return
+                        val a = st.attrs; val inc = a.optDouble("step", 1.0).takeIf { it > 0 } ?: 1.0
+                        val now = st.state.toDoubleOrNull() ?: return
+                        val v = (now + inc * dir).coerceIn(a.optDouble("min", Double.NEGATIVE_INFINITY), a.optDouble("max", Double.POSITIVE_INFINITY))
+                        Ha.call(dom, "set_value", listOf(e), JSONObject().put("value", Math.round(v * 1000) / 1000.0))
+                    }
+                    r.addView(kit.roundButton("mdi:minus", 38, Color.argb(40, 255, 255, 255), Color.WHITE) { step(-1) })
+                    r.addView(kit.text(Fmt.sub(e), 15f, Color.WHITE, 600).apply { gravity = Gravity.CENTER; setSingleLine() }, LinearLayout.LayoutParams(kit.dp(64), -2))
+                    r.addView(kit.roundButton("mdi:plus", 38, Color.argb(40, 255, 255, 255), Color.WHITE) { step(1) })
+                }
+                else -> r.addView(kit.text(Fmt.sub(e), 15f, muted, 600))
+            }
             into.addView(r, lp(8))
         }
     }
