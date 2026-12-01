@@ -52,7 +52,7 @@ object Tr {
         "Não há cenas nem scripts." to "No scenes or scripts.", "Modo" to "Mode", "Leituras" to "Readings", "Controlos" to "Controls",
         "Velocidade" to "Speed", "Oscilação" to "Swing", "Perfil" to "Profile", "Entrada" to "Input", "Luminosidade" to "Brightness",
         "Cor" to "Color", "Posição" to "Position", "Abrir" to "Open", "Parar" to "Stop", "Fechar" to "Close", "Iniciar" to "Start",
-        "Pausar" to "Pause", "Base" to "Dock", "Destrancar" to "Unlock", "Trancar" to "Lock", "Executar" to "Run",
+        "Pausar" to "Pause", "Base" to "Dock", "Destrancar" to "Unlock", "Trancar" to "Lock", "Toca para destrancar" to "Tap to unlock", "Toca para trancar" to "Tap to lock", "Executar" to "Run",
         "Toca para ver ao vivo" to "Tap to watch live", "Dispositivo" to "Device", "Última imagem" to "Last picture",
         "Abrir a porta" to "Open the door", "toca duas vezes" to "tap twice", "mantém ao vivo" to "keep live",
         "Fechar para o vídeo." to "Closing stops the video.", "Em direto" to "LIVE", "fecha em " to "closes in ", "Escolher portas" to "Choose doors",

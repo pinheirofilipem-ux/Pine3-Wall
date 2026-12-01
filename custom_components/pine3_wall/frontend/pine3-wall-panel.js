@@ -570,21 +570,11 @@ class Pine3WallPanel extends HTMLElement {
     if (d === "climate" || d === "vacuum" || d === "camera" || d === "sensor" || d === "binary_sensor") return this._openModal(id);
     if (TOGGLE.has(d)) return this._call("homeassistant", "toggle", { entity_id: id });
   }
-  /** Two-tap actions (unlock, open a door): the first tap arms for 3 s, the second one acts. */
-  _armed(key) { return this._arm?.key === key && Date.now() < this._arm.until; }
-  _twoTap(key, fn, redraw = () => this._render()) {
-    clearTimeout(this._armT);
-    if (this._armed(key)) { this._arm = null; fn(); redraw(); return; }
-    this._arm = { key, until: Date.now() + 3000 };
-    this._armT = setTimeout(() => { this._arm = null; redraw(); }, 3000);
-    redraw();
-  }
-  /** A lock locks with one tap; unlocking takes a second tap, so a stray touch never opens a door. */
-  _lockTap(id, redraw) {
+  /** A lock locks or unlocks with one tap (from its icon on a card, its big button or its window's button). */
+  _lockTap(id) {
     const s = this._s(id);
     if (!s || s.state === "unavailable") return;
-    if (s.state === "locked") this._twoTap(id, () => this._call("lock", "unlock", { entity_id: id }), redraw);
-    else this._call("lock", "lock", { entity_id: id });
+    this._call("lock", s.state === "locked" ? "unlock" : "lock", { entity_id: id });
   }
 
   // ---------- live camera ----------
@@ -2265,11 +2255,10 @@ class Pine3WallPanel extends HTMLElement {
     const sensor = d === "sensor";
     const big = this._cfg().big_devices?.includes(id);
     const power = ["light", "switch", "fan", "input_boolean"].includes(d) || (this._isTv(id) && ((s.attributes.supported_features || 0) & 384) !== 0);
-    const armed = d === "lock" && this._armed(id);
-    return `<div class="tile ${on ? "on" : "glass"} ${armed ? "arm" : ""} ${sensor ? "sensor" : ""} ${big ? "big" : ""} ${s.state === "unavailable" ? "na" : ""}" data-ent="${esc(id)}" data-key="${esc(id)}" style="--acc:${this._accent(id)}">
+    return `<div class="tile ${on ? "on" : "glass"} ${sensor ? "sensor" : ""} ${big ? "big" : ""} ${s.state === "unavailable" ? "na" : ""}" data-ent="${esc(id)}" data-key="${esc(id)}" style="--acc:${this._accent(id)}">
       ${this._meta?.[id] ? this._editChrome("dev", id) : ""}
       <div class="row1"><div class="ic" ${d === "lock" ? `data-lk="${esc(id)}" title="${s.state === "locked" ? t("Destrancar") : t("Trancar")}"` : ""}><ha-icon icon="${this._icon(id)}"></ha-icon></div>${power ? `<div class="pw" data-pw="${esc(id)}"><ha-icon icon="mdi:power"></ha-icon></div>` : ""}</div>
-      <div class="tx"><div class="nm">${esc(this._name(id))}</div>${sensor ? `<div class="val">${esc(this._sensorVal(id))}</div>` : `<div class="st">${armed ? t("Toca outra vez para destrancar") : esc(this._stateText(id))}</div>`}${this._extras(id)}</div>
+      <div class="tx"><div class="nm">${esc(this._name(id))}</div>${sensor ? `<div class="val">${esc(this._sensorVal(id))}</div>` : `<div class="st">${esc(this._stateText(id))}</div>`}${this._extras(id)}</div>
     </div>`;
   }
 
@@ -2725,9 +2714,8 @@ class Pine3WallPanel extends HTMLElement {
       content = this._vacuumContent(id);
     } else if (d === "lock") {
       const locked = s.state === "locked", busy = ["locking", "unlocking", "opening"].includes(s.state);
-      const armed = locked && this._armed(id);
-      content = `<button class="lockbig ${locked ? "ok" : ""} ${armed ? "arm" : ""}" data-toggle ${busy || s.state === "unavailable" ? "disabled" : ""}><ha-icon icon="${this._icon(id)}"></ha-icon></button>
-        <div class="lockcap">${busy ? esc(this._stateText(id)) : armed ? t("Toca outra vez para destrancar") : locked ? t("Toca 2 vezes para destrancar") : t("Toca para trancar")}</div>`;
+      content = `<button class="lockbig ${locked ? "ok" : ""}" data-toggle ${busy || s.state === "unavailable" ? "disabled" : ""}><ha-icon icon="${this._icon(id)}"></ha-icon></button>
+        <div class="lockcap">${busy ? esc(this._stateText(id)) : locked ? t("Toca para destrancar") : t("Toca para trancar")}</div>`;
     } else if (d === "camera") {
       content = `<img src="/api/camera_proxy/${esc(id)}?token=${esc(a.access_token || "")}&t=${Date.now()}" style="width:100%;border-radius:18px;margin-top:18px;background:#000">`;
     } else {
@@ -2751,7 +2739,7 @@ class Pine3WallPanel extends HTMLElement {
     const layout = cols ? `wide dev cols ${device ? "" : "cols-sm"}` : device ? "wide dev" : "";
     return `<div class="ov ${this._ovEnter(id)} ${device ? "dev" : ""}" data-close><div class="sheet ${layout}" style="--acc:${this._accent(id)}">
       <div class="hd"><div class="ic"><ha-icon icon="${this._icon(id)}"></ha-icon></div><div style="flex:1;min-width:0"><div class="nm">${esc(this._name(id))}</div><div class="st">${esc(this._stateText(id))}</div></div>
-      ${d === "lock" ? `<button class="pill act" data-toggle><ha-icon icon="mdi:lock${s.state === "locked" ? "-open-variant" : ""}"></ha-icon>${s.state === "locked" ? (this._armed(id) ? t("Confirmar") : t("Destrancar")) : t("Trancar")}</button>` : canToggle ? `<button class="pill ${on ? "act" : ""}" data-toggle>${on ? t("Desligar") : t("Ligar")}</button>` : ""}<button class="sh-x" data-closex title="${t("Fechar")}" aria-label="${t("Fechar")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      ${d === "lock" ? `<button class="pill act" data-toggle><ha-icon icon="mdi:lock${s.state === "locked" ? "-open-variant" : ""}"></ha-icon>${s.state === "locked" ? t("Destrancar") : t("Trancar")}</button>` : canToggle ? `<button class="pill ${on ? "act" : ""}" data-toggle>${on ? t("Desligar") : t("Ligar")}</button>` : ""}<button class="sh-x" data-closex title="${t("Fechar")}" aria-label="${t("Fechar")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
       ${cols ? `<div class="sh-main">${left}${more}</div><div class="sh-side">${right}</div>` : `${content}${device}${more}`}</div></div>`;
   }
 
