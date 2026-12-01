@@ -890,11 +890,16 @@ a.pill{color:inherit;text-decoration:none}
   .wrap>.top:first-child,.wrap>.hcols:first-child>:first-child>.top:first-child,.wrap>.hside:first-child .top:first-child{padding-top:21px;padding-right:48px}
   header{padding-top:10px}.iconbtn,.roomv>header .iconbtn{width:38px;height:38px}.iconbtn ha-icon{--mdc-icon-size:20px}
   .roomv>header{margin-top:10px}
+  /* the family's day, the agenda and the chores start with their title on ⋮'s line too, clear of it; a card that
+     fills the width (an empty screen's note) starts below ⋮ */
+  .wrap>.fd:first-child,.wrap>.cal:first-child,.wrap>.ch:first-child{margin-top:16px}
+  .wrap>.fd:first-child>:first-child,.wrap>.cal:first-child>:first-child,.wrap>.ch:first-child>:first-child{padding-right:48px}
+  .wrap>.panel:first-child{margin-top:58px}
   .dock{padding:5px;gap:2px}.dock button{height:40px;padding:0 14px}.dock ha-icon{--mdc-icon-size:20px}.dock .blob{top:5px;bottom:5px}
   .ov,.ov.dev{place-items:center;padding:calc(var(--p3-fsat) + 12px) 12px calc(var(--p3-fsab) + 12px);box-sizing:border-box}
   .ov .sheet,.ov .sheet.dev,.ov .sheet.wide,.ov .sheet.ck,.ov .sheet.cols,.ov .sheet.cam{width:min(460px,100%);max-width:none;
     max-height:calc(100vh - var(--p3-fsat) - var(--p3-fsab) - 24px);max-height:calc(100dvh - var(--p3-fsat) - var(--p3-fsab) - 24px);
-    border-radius:28px;border-bottom:1px solid rgba(255,255,255,.14);padding:18px;overscroll-behavior:contain}
+    border-radius:28px;border-bottom:1px solid rgba(255,255,255,.14);padding:18px;overscroll-behavior:none}
   .ov.enter .sheet.dev{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
   .ov .sheet>.hd{position:sticky;top:-18px;z-index:3;margin:-18px -18px 2px;padding:18px 18px 10px;gap:10px;
     background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%)}
@@ -920,5 +925,7 @@ ha-icon{min-width:var(--mdc-icon-size,24px);min-height:var(--mdc-icon-size,24px)
 .cam-wait::after{content:"";width:26px;height:26px;margin-top:4px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:rgba(255,255,255,.85);animation:camspin .9s linear infinite}
 @keyframes camspin{to{transform:rotate(360deg)}}
 .cam-v.on .cam-wait{display:none}
+/* nothing shows in the picture area before the first picture or frame (Safari drew an empty image with a light frame) */
+.cam-s{opacity:0;transition:opacity .2s}.cam-v.on .cam-s{opacity:1}
 .camov .sheet.cam{background:var(--sheen),rgba(30,24,36,1)}
 `;

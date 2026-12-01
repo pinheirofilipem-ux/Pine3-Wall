@@ -649,14 +649,13 @@ class Pine3WallPanel extends HTMLElement {
     const shown = () => v.classList.add("on");
     const pictures = () => {
       if (!live()) return;
-      const img = document.createElement("img");
+      const img = document.createElement("img"); // added with its first picture: an empty one had a light frame
       img.className = "cam-s"; img.alt = "";
-      v.prepend(img);
       const next = () => {
         if (!live()) return;
         const pic = this._s(id)?.attributes.entity_picture || `/api/camera_proxy/${id}`;
         const pre = new Image();
-        pre.onload = () => { if (!live()) return; img.src = pre.src; shown(); this._camPicT = setTimeout(next, 1000); };
+        pre.onload = () => { if (!live()) return; img.src = pre.src; if (!img.isConnected) v.prepend(img); shown(); this._camPicT = setTimeout(next, 1000); };
         pre.onerror = () => { if (live()) this._camPicT = setTimeout(next, 2000); };
         pre.src = `${pic}${pic.includes("?") ? "&" : "?"}_=${Date.now()}`;
       };
