@@ -69,8 +69,11 @@ class Pine3WallPanel extends HTMLElement {
     const kiosk = /[?&#]kiosk\b/.test(location.search + location.hash);
     if (kiosk || store.get("hide_sidebar", false)) this._dockSidebar(true);
     this._applyWakeLock();
-    this._onResize = () => { this._safeTop(); this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
+    this._onResize = () => { this._fit3d?.(); this._fitDock(); this._dockSpace(); this._placeBlob(false); this._packSections(); this._fitRows(); this._fitDays(); this._fillHome(); };
     window.addEventListener("resize", this._onResize);
+    // the panel's fonts change the width of text: rows fitted before they loaded ("+2" on a line of its own) are fitted again
+    document.fonts?.addEventListener?.("loadingdone", this._onResize);
+    document.fonts?.ready?.then(() => { if (this.isConnected) this._onResize(); });
     if (this._hass) this._connect();
   }
   disconnectedCallback() {
@@ -80,7 +83,8 @@ class Pine3WallPanel extends HTMLElement {
     this._wake?.release?.().catch(() => {});
     this._wake = null;
     window.removeEventListener("resize", this._onResize);
-    this._restoreStatusBar();
+    document.fonts?.removeEventListener?.("loadingdone", this._onResize);
+    this._restorePage();
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = null;
     this._connecting = false;
@@ -837,49 +841,32 @@ class Pine3WallPanel extends HTMLElement {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
   }
 
-  // ---------- installed as an app (PWA, see app/index.html) ----------
+  // ---------- the page around the panel (installed app, iOS bounce) ----------
   _standalone() { return !!(navigator.standalone || window.matchMedia?.("(display-mode: standalone)").matches); }
-  /** As an app the phone's status bar has the colour of the background (theme-color); Home Assistant's is put back on leaving. */
-  _statusBar(themeKey) {
-    if (!this._standalone()) return;
+  /**
+   * The page behind the panel takes the background's colour while the panel shows: what iOS reveals when a page
+   * bounces past its edge, and (as an installed app) the theme-color. Home Assistant's are put back on leaving.
+   * The space under the status bar and the home indicator is left by CSS (--p3-sat / --p3-sab, styles.js).
+   */
+  _pageColor(themeKey) {
     const bg = THEMES[themeKey] || THEMES.ameixa;
     const color = bg.slice(bg.lastIndexOf("linear-gradient(")).match(/#[0-9a-f]{3,8}\b/i)?.[0];
-    if (!color) return;
+    if (!color || color === this._pageCol) return;
+    this._pageCol = color;
+    const html = document.documentElement;
+    if (this._haPage === undefined) this._haPage = html.style.backgroundColor;
+    html.style.backgroundColor = color;
+    if (!this._standalone()) return;
     let meta = document.head.querySelector('meta[name="theme-color"]');
     if (!meta) { meta = document.createElement("meta"); meta.name = "theme-color"; document.head.append(meta); }
     if (this._haThemeColor === undefined) this._haThemeColor = meta.content;
     meta.content = color;
   }
-  _restoreStatusBar() {
-    if (this._haThemeColor === undefined) return;
+  _restorePage() {
+    if (this._haPage !== undefined) document.documentElement.style.backgroundColor = this._haPage;
     const meta = document.head.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = this._haThemeColor;
-    this._haThemeColor = undefined;
-  }
-  /**
-   * On an iPhone the app's status bar is transparent (black-translucent, app/index.html) and the page runs under it.
-   * --p3-inset is the status bar's height from the top of the screen; --p3-top is what the panel itself still has to
-   * move down (none if Home Assistant already left that space above it).
-   */
-  _safeTop() {
-    const pwa = this._standalone();
-    this.classList.toggle("pwa", pwa);
-    if (!pwa) return;
-    const vp = document.head.querySelector('meta[name="viewport"]');
-    if (vp && !/viewport-fit\s*=\s*cover/.test(vp.content)) vp.content += ", viewport-fit=cover"; // env() is 0 without it
-    let probe = this._insetProbe;
-    if (!probe) {
-      probe = this._insetProbe = document.createElement("div");
-      probe.style.cssText = "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none";
-      this.shadowRoot.append(probe);
-    }
-    const inset = probe.offsetHeight;
-    // where Home Assistant put the panel (read when not scrolled past it, so a scroll doesn't count as space above)
-    const at = this.getBoundingClientRect().top;
-    if (at >= 0) this._haTop = at;
-    const top = Math.max(0, inset - (this._haTop || 0));
-    this.style.setProperty("--p3-inset", `${inset}px`);
-    this.style.setProperty("--p3-top", `${top}px`);
+    if (meta && this._haThemeColor !== undefined) meta.content = this._haThemeColor;
+    this._haPage = this._haThemeColor = this._pageCol = undefined;
   }
 
   // ---------- full screen & kiosk (per device) ----------
@@ -1766,8 +1753,7 @@ class Pine3WallPanel extends HTMLElement {
     const themeKey = currentTheme(cfg, this._hass, this._theme);
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
-    this._statusBar(themeKey);
-    this._safeTop();
+    this._pageColor(themeKey);
     if (this._styleLight !== light) {
       const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;

@@ -148,13 +148,13 @@ h2{font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;c
 .tile.sensor .val{font-size:34px;font-weight:300;letter-spacing:-.02em;margin-top:6px}
 .tile.na{opacity:.45}
 .tile .ex{font-size:13px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dock{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:5;display:flex;gap:6px;padding:7px;border-radius:999px;background:var(--sheen),rgba(26,22,30,.5);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--line);box-shadow:var(--edge),0 16px 40px -18px rgba(0,0,0,.6)}
+.dock{position:fixed;left:50%;bottom:calc(22px + var(--p3-sab));transform:translateX(-50%);z-index:5;display:flex;gap:6px;padding:7px;border-radius:999px;background:var(--sheen),rgba(26,22,30,.5);backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%);border:1px solid var(--line);box-shadow:var(--edge),0 16px 40px -18px rgba(0,0,0,.6)}
 .dock button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;height:50px;padding:0 24px;border-radius:999px;font-size:18px;font-weight:500;color:var(--muted);transition:background .2s,color .2s}
 .dock[hidden]{display:none}
 .dock{width:max-content;max-width:calc(100vw - 24px)}
 .dock button span{white-space:nowrap}
 /* tablets: a lower, lighter dock */
-@media (max-width:1280px),(max-height:820px){.dock{bottom:calc(14px + env(safe-area-inset-bottom, 0px));padding:6px;gap:4px}.dock .blob{top:6px;bottom:6px}.dock button{height:44px;padding:0 18px;font-size:16px;gap:8px}.dock ha-icon{--mdc-icon-size:20px}}
+@media (max-width:1280px),(max-height:820px){.dock{bottom:calc(14px + var(--p3-sab));padding:6px;gap:4px}.dock .blob{top:6px;bottom:6px}.dock button{height:44px;padding:0 18px;font-size:16px;gap:8px}.dock ha-icon{--mdc-icon-size:20px}}
 .dock.compact{gap:2px}
 .dock.compact button{padding:0 14px;height:44px;font-size:16px;gap:8px}
 .dock.compact button:not(.act) span,.dock.icons button span{display:none}
@@ -343,7 +343,7 @@ h2{font-size:13px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;c
 .facts small{display:block;color:var(--muted);font-size:13px}
 .facts b{display:block;font-family:var(--display);font-size:24px;font-weight:500;margin-top:4px}
 a.pill{color:inherit;text-decoration:none}
-.toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:20;background:var(--cream);color:var(--ink);font-weight:600;padding:14px 22px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:pop .2s}
+.toast{position:fixed;left:50%;bottom:calc(30px + var(--p3-sab));transform:translateX(-50%);z-index:20;background:var(--cream);color:var(--ink);font-weight:600;padding:14px 22px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:pop .2s}
 .wpill{cursor:pointer}
 .hero .right{display:flex;gap:12px;align-items:center}
 .sheet.wide{width:min(560px,calc(100vw - 32px))}
@@ -374,7 +374,7 @@ a.pill{color:inherit;text-decoration:none}
 .ed-x{all:unset;position:absolute;left:-10px;top:-10px;z-index:2;width:32px;height:32px;border-radius:50%;background:#ff453a;color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .ed-big{all:unset;position:absolute;right:-10px;bottom:-10px;z-index:2;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .ed-big ha-icon{--mdc-icon-size:18px}
-.edbar{position:fixed;right:22px;bottom:calc(22px + env(safe-area-inset-bottom, 0px));z-index:6;display:flex;gap:10px}
+.edbar{position:fixed;right:22px;bottom:calc(22px + var(--p3-sab));z-index:6;display:flex;gap:10px}
 .edbar .pill{height:52px;padding:0 24px;font-size:17px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 .rc.add,.tile.add{border:2px dashed rgba(255,255,255,.3);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);cursor:pointer;font-weight:600}
 .rc.add ha-icon,.tile.add ha-icon{--mdc-icon-size:30px;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--glass-hi);color:#fff}
@@ -479,7 +479,7 @@ a.pill{color:inherit;text-decoration:none}
 
   .tag{display:none}
 
-  .rc.big{grid-column:span 2}.edbar{right:12px;bottom:calc(14px + env(safe-area-inset-bottom, 0px))}.edbar .pill{height:46px;padding:0 18px}
+  .rc.big{grid-column:span 2}.edbar{right:12px;bottom:calc(14px + var(--p3-sab))}.edbar .pill{height:46px;padding:0 18px}
   .as-list .rc .foot{flex-direction:column;align-items:flex-start;gap:2px}.as-list .rc .dots{display:none}.as-list .tiles{grid-template-columns:1fr}
   .fday{grid-template-columns:44px 24px 40px 32px minmax(40px,1fr) 34px;gap:8px;font-size:14px}.stage{height:58vh;min-height:340px;border-radius:24px;margin-bottom:20px}.hint3{display:none}
 
@@ -868,13 +868,36 @@ a.pill{color:inherit;text-decoration:none}
   .wxc.big .wx-hrs>div{flex-direction:column;gap:2px}
 }
 
-/* installed as an app on an iPhone (PWA, black-translucent status bar): the page runs under the status bar, so the
-   panel moves down by the safe area (--p3-top inside the panel, --p3-inset from the top of the screen, set in JS) and a
-   scrim keeps the clock and battery readable. Custom properties, so the light conversion leaves them alone. */
-:host(.pwa){--p3-scrim:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,0))}
-:host(.pwa.light){--p3-scrim:rgba(0,0,0,.32)}
-:host(.pwa) .wrap{padding-top:var(--p3-top,0px)}
-:host(.pwa) .cmore{top:calc(12px + var(--p3-inset,0px))}
-:host(.pwa)::after{content:"";position:fixed;left:0;right:0;top:0;height:var(--p3-inset,0px);z-index:40;pointer-events:none;background:var(--p3-scrim)}
-@media (max-width:720px){:host(.pwa) .cmore{top:calc(14px + var(--p3-top,0px))}}
+
+/* ---------- safe areas: the status bar / notch and the home indicator ----------
+   Home Assistant pads its own pages but not a custom panel, so the panel keeps clear of them itself. Its variables
+   come from the Companion app or, in a browser or an installed app, from env(); they are 0 where there is nothing. */
+:host{--p3-sat:var(--safe-area-inset-top,env(safe-area-inset-top,0px));--p3-sab:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}
+.wrap{padding-top:var(--p3-sat)}
+.cmore{top:calc(12px + var(--p3-sat))}
+
+/* ---------- phones: one kind of window ----------
+   Every window (device, light, weather, camera) is a card centred between the status bar and the home indicator, as
+   wide as the screen allows, scrolling inside with its title and close button always in view. */
+@media (max-width:720px){
+  .cmore{position:absolute;top:calc(20px + var(--p3-sat));right:16px;width:46px;height:46px}
+  .cmore ha-icon{--mdc-icon-size:22px}
+  .ov,.ov.dev{place-items:center;padding:calc(var(--p3-sat) + 12px) 12px calc(var(--p3-sab) + 12px);box-sizing:border-box}
+  .ov .sheet,.ov .sheet.dev,.ov .sheet.wide,.ov .sheet.ck,.ov .sheet.cols,.ov .sheet.cam{width:min(460px,100%);max-width:none;
+    max-height:calc(100vh - var(--p3-sat) - var(--p3-sab) - 24px);max-height:calc(100dvh - var(--p3-sat) - var(--p3-sab) - 24px);
+    border-radius:28px;border-bottom:1px solid rgba(255,255,255,.14);padding:18px;overscroll-behavior:contain}
+  .ov.enter .sheet.dev{animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+  .ov .sheet>.hd{position:sticky;top:-18px;z-index:3;margin:-18px -18px 2px;padding:18px 18px 10px;gap:10px;
+    background:var(--glass-strong);backdrop-filter:blur(30px) saturate(160%);-webkit-backdrop-filter:blur(30px) saturate(160%)}
+  .ov .sheet>.hd .ic{width:40px;height:40px;flex:none}
+  .ov .sheet>.hd .nm{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov .sheet>.hd .st{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ov .sheet>.hd .pill{flex:none;height:38px;padding:0 14px;font-size:15px}
+  .ov .sheet>.hd .sh-x{width:38px;height:38px;margin-left:0}
+  /* choices wrap onto more lines instead of running off the edge, cut mid-word */
+  .sheet .row.presets{flex-wrap:wrap;overflow:visible}
+  /* rows that scroll sideways run to the screen's edge instead of stopping at the page margin, cut mid-word */
+  .rchips{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px;scroll-padding:0 16px}
+  .rchips>*:last-child{margin-right:16px}
+}
 `;
