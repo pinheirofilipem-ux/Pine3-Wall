@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ícones animados e tempo</title>
-<meta name="claude:search" content="Pré-visualização interativa de ícones animados para um painel de casa inteligente: ventoinha, lâmpada e estore que reagem ao estado, e um cartão de meteorologia com céu animado. Tem botões para ligar, deslizadores de velocidade, brilho e posição, e escolha da condição do tempo e da hora do dia. Fundo ameixa escuro com cartões de vidro e cartões creme quando ligados, como um dashboard de domótica.">
+<meta name="claude:search" content="Pré-visualização interativa de ícones animados para um painel de casa inteligente: ventoinha, lâmpada, estore, porta, campainha e fita LED que reagem ao estado, e um cartão de meteorologia com céu animado. Tem botões para ligar, deslizadores de velocidade, brilho e posição, e escolha da condição do tempo e da hora do dia. Fundo ameixa escuro com cartões de vidro e cartões creme quando ligados, como um dashboard de domótica.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -58,6 +58,14 @@ input[type=range]{width:100%;height:44px;accent-color:var(--amber);background:no
 .ctl{border-radius:var(--r);padding:22px;display:grid;gap:16px}
 .ctl h3{margin:0;font-size:15px;font-weight:600;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.swb{all:unset;cursor:pointer;width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.12)}
+.swb.act{box-shadow:0 0 0 3px var(--cream),0 0 0 5px var(--ink)}
+.swb:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.rc .chip{min-height:40px;padding:0 14px;font-size:14px}
+.rc.on .chip{background:rgba(42,34,31,.08);border-color:transparent}
+.rc.on .chip.act{background:var(--ink);color:var(--cream)}
+.btn:disabled{cursor:default}
 .tog{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:15px}
 .tog input{width:22px;height:22px;accent-color:var(--amber)}
 details{margin-top:28px;border-radius:20px;padding:4px 20px}
@@ -73,7 +81,7 @@ ul.look li{margin:4px 0}
 <p>Protótipo do Pine3 Wall: cada ícone é desenhado a partir de uma descrição em dados (camadas e animações) que o painel web e a app Android leriam da mesma forma. Mexe nos controlos e vê como reagem.</p>
 
 <h2>Aparelhos</h2>
-<p>Toca no botão redondo para ligar ou desligar. Os ícones mudam suavemente para o novo estado.</p>
+<p>Toca no botão redondo para ligar, desligar, abrir ou tocar. Os ícones passam suavemente para o novo estado.</p>
 <div class="grid" id="devs"></div>
 
 <h2>Tempo</h2>
@@ -108,6 +116,7 @@ ul.look li{margin:4px 0}
   <li>O estilo combina com o resto do painel, nos cartões escuros e nos cartões creme?</li>
   <li>A quantidade de movimento: discreta ou exagerada? Que velocidade preferes na ventoinha?</li>
   <li>O céu: as cores ao nascer e ao pôr do sol, a noite, a chuva e a neve parecem certas?</li>
+  <li>Na fita LED, os efeitos e as cores fazem sentido? Na campainha, o toque chama a atenção o suficiente?</li>
   <li>Que aparelhos querias ver a seguir com este tratamento?</li>
 </ul>
 
@@ -126,7 +135,8 @@ const TOK = {
   body: ["#fffaf2", "#d9d0c4"], dark: ["#5b4a62", "#2e2335"], ink: ["#3a2f3c", "#3a2f3c"],
   glassOff: ["#e9e5f0", "#b9b2c8"], warm: ["#fff0b8", "#ffb13b"], glow: ["#ffd25e", "#ffd25e"],
   blade: ["#ffffff", "#c9d3e3"], sky: ["#7fc6f3", "#d6effd"], sun: ["#ffd66b", "#ffb53d"], slat: ["#fffaf2", "#e2d8ca"],
-  air: ["#9ad8ff", "#9ad8ff"], night: ["#30355f", "#4a4f80"]
+  air: ["#9ad8ff", "#9ad8ff"], night: ["#30355f", "#4a4f80"], wood: ["#f6e7cf", "#d9bb93"], inside: ["#ffe6a8", "#ffb45a"],
+  lens: ["#14121b", "#2e2a38"], led: ["#6a6172", "#4a4252"], blue: ["#5ab8ff", "#5ab8ff"]
 };
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const mixc = (a, b, t) => { const x = hex(a), y = hex(b); return "rgb(" + x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(",") + ")"; };
@@ -175,6 +185,42 @@ const ICONS = {
       { d: "M4 4h40v4.2H4z", fill: "body" },
       { d: "M21 2.2h6", stroke: "sun", w: 1.6, cap: "round", op: { by: "moving", r: [0, 1] }, pulse: { hz: 2, amp: 1, ph: 0 } }
     ]
+  },
+  door: {
+    vars: { open: "0..1 aberta", lock: "0..1 trancada" },
+    layers: [
+      { d: "M12 44h24l9 3.5H3z", fill: "glow", op: { by: "open", r: [0, 0.55] } },
+      { d: "M10 4h28a2 2 0 0 1 2 2v38H8V6a2 2 0 0 1 2-2z", fill: "dark" },
+      { d: "M12 7h24v37H12z", fill: "inside", op: { by: "open", r: [0, 1] } },
+      { d: "M12 7h24v37H12z", fill: "wood", sx: { by: "open", r: [1, 0.3] }, sk: { by: "open", r: [0, -0.2] }, o: [12, 25] },
+      { d: "M15.5 10.5h17v12h-17zM15.5 26h17v14.5h-17z", stroke: "dark", w: 1.1, a: 0.35, sx: { by: "open", r: [1, 0.3] }, sk: { by: "open", r: [0, -0.2] }, o: [12, 25] },
+      { d: "M32.4 24.4a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4z", fill: "dark", sx: { by: "open", r: [1, 0.3] }, sk: { by: "open", r: [0, -0.2] }, o: [12, 25] },
+      { d: "M37.5 31.2v-2.6a3.5 3.5 0 0 1 7 0v2.6", stroke: "dark", w: 1.9, cap: "round", op: { by: "lock", r: [0, 1] }, ty: { by: "lock", r: [-2.5, 0] } },
+      { d: "M36.3 31h9.4a1.6 1.6 0 0 1 1.6 1.6v7.2a1.6 1.6 0 0 1-1.6 1.6h-9.4a1.6 1.6 0 0 1-1.6-1.6v-7.2a1.6 1.6 0 0 1 1.6-1.6z", fill: "sun", op: { by: "lock", r: [0, 1] } }
+    ]
+  },
+  bell: {
+    vars: { ring: "0..1 a tocar (decai)", motion: "0/1 pessoa detetada" },
+    layers: [
+      { d: "M4 22c-3.6 5.5-3.6 13.5 0 19M44 22c3.6 5.5 3.6 13.5 0 19", stroke: "sun", w: 2.1, cap: "round", op: { by: "ring", r: [0, 1] }, pulse: { hz: 1.6, amp: 0.9, ph: 0.3 } },
+      { d: "M7.5 25c-2.4 3.5-2.4 8.5 0 12M40.5 25c2.4 3.5 2.4 8.5 0 12", stroke: "sun", w: 2.1, cap: "round", op: { by: "ring", r: [0, 1] }, pulse: { hz: 1.6, amp: 0.9, ph: 0 } },
+      { d: "M16 3h16a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5z", fill: "dark", shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M24 7.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11z", fill: "lens", shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M22.2 10.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2z", fill: "air", a: 0.7, shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M31 7.2a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4z", fill: "blue", op: { by: "motion", r: [0, 1] }, pulse: { hz: 1.2, amp: 0.8, ph: 0 }, shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M24 22.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17z", stroke: "glow", w: 2.4, op: { by: "ring", r: [0, 1] }, pulse: { hz: 2.2, amp: 0.6, ph: 0 }, shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M24 24a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", fill: "body", shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] },
+      { d: "M24 26.3a4.7 4.7 0 1 0 0 9.4a4.7 4.7 0 1 0 0-9.4z", fill: { a: "glassOff", b: "warm", by: "ring" }, shake: { by: "ring", hz: 7, deg: 5 }, o: [24, 44] }
+    ]
+  },
+  led: {
+    vars: { lit: "0..1 brilho", rgb: "cor #rrggbb", fx: "static | breathe | rainbow | chase" },
+    layers: [
+      { d: "M5 36C11 20 18 14 24 14s13 6 19 22", stroke: "dark", w: 7.5, cap: "round" },
+      { dots: [[6.5, 32.3], [10.6, 24.2], [14.9, 18.6], [19.5, 15.1], [24, 14], [28.5, 15.1], [33.1, 18.6], [37.4, 24.2], [41.5, 32.3]], r: 2.1, fill: "led" },
+      { dots: [[6.5, 32.3], [10.6, 24.2], [14.9, 18.6], [19.5, 15.1], [24, 14], [28.5, 15.1], [33.1, 18.6], [37.4, 24.2], [41.5, 32.3]], r: 2.1, color: "rgb", fx: "fx", glow: 3, op: { by: "lit", r: [0, 1] } },
+      { d: "M9 41h30", stroke: "dark", w: 1.2, cap: "round", a: 0.25 }
+    ]
   }
 };
 
@@ -182,6 +228,7 @@ const ICONS = {
 const P2D = new Map();
 const path = (d) => P2D.get(d) || (P2D.set(d, new Path2D(d)), P2D.get(d));
 function paint(ctx, f, v) {
+  if (f.v) return v[f.v];
   let a, b, t = 0;
   if (typeof f === "string") a = b = TOK[f];
   else { a = TOK[f.a]; b = TOK[f.b]; t = clamp(v[f.by] || 0); }
@@ -190,6 +237,24 @@ function paint(ctx, f, v) {
   return g;
 }
 const bind = (b, v) => lerp(b.r[0], b.r[1], clamp(v[b.by] || 0));
+
+/* LED dots: colour from a state value, with four effects */
+function dots(ctx, L, v, t) {
+  const n = L.dots.length, fx = L.fx ? v[L.fx] : "static";
+  const base = L.color ? hex(v[L.color] || "#ffffff") : null;
+  L.dots.forEach(([x, y], i) => {
+    let col, a = 1;
+    if (!base) col = TOK[L.fill][0];
+    else if (fx === "rainbow") col = "hsl(" + ((i * 34 + t * 80) % 360) + ",95%,62%)";
+    else col = "rgb(" + base.join(",") + ")";
+    if (base && fx === "breathe") a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2.2));
+    if (base && fx === "chase") { const hd = (t * 7) % (n + 3); const dd = hd - i; a = dd >= 0 && dd < 4 ? 1 - dd / 4 : 0.12; }
+    if (L.glow) { ctx.save(); ctx.globalAlpha *= a * 0.3; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, L.r * L.glow, 0, 6.283); ctx.fill(); ctx.restore(); }
+    ctx.save(); ctx.globalAlpha *= base ? a : 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, L.r, 0, 6.283); ctx.fill();
+    if (base) { ctx.globalAlpha *= 0.85; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x - L.r * 0.3, y - L.r * 0.3, L.r * 0.4, 0, 6.283); ctx.fill(); }
+    ctx.restore();
+  });
+}
 
 class Icon {
   constructor(canvas, spec) { this.c = canvas; this.s = spec; this.ang = spec.layers.map(() => 0); }
@@ -209,6 +274,10 @@ class Icon {
       ctx.save(); ctx.setTransform(k, 0, 0, k, (W - 48 * k) / 2, (H - 48 * k) / 2);
       ctx.globalAlpha = clamp(a);
       if (L.ty) ctx.translate(0, bind(L.ty, v));
+      if (L.dots) { dots(ctx, L, v, t); ctx.restore(); return; }
+      const o0 = L.o || [24, 24];
+      if (L.shake) { ctx.translate(o0[0], o0[1]); ctx.rotate(L.shake.deg * Math.PI / 180 * Math.sin(t * L.shake.hz * 6.283) * clamp(v[L.shake.by] || 0)); ctx.translate(-o0[0], -o0[1]); }
+      if (L.sx || L.sk) { ctx.translate(o0[0], o0[1]); ctx.transform(1, L.sk ? bind(L.sk, v) : 0, 0, 1, 0, 0); ctx.scale(L.sx ? bind(L.sx, v) : 1, 1); ctx.translate(-o0[0], -o0[1]); }
       if (L.clip) { const h = typeof L.clip.h === "number" ? L.clip.h : bind(L.clip.h, v); ctx.beginPath(); ctx.rect(L.clip.x, L.clip.y, L.clip.w, Math.max(0, h)); ctx.clip(); }
       const n = L.rep || 1, o = L.o || [24, 24];
       for (let r = 0; r < n; r++) {
@@ -227,47 +296,91 @@ class Icon {
 /* ---------- devices ---------- */
 const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const PW = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.56 5.44l-1.45 1.45A5.97 5.97 0 0 1 18 12a6 6 0 0 1-12 0c0-2.17 1.16-4.06 2.88-5.12L7.44 5.44A7.96 7.96 0 0 0 4 12a8 8 0 0 0 16 0c0-2.72-1.36-5.12-3.44-6.56M13 3h-2v10h2"/></svg>';
+const BELL = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 19v1H3v-1l2-2v-6c0-3.1 2.03-5.83 5-6.71V4a2 2 0 0 1 2-2a2 2 0 0 1 2 2v.29c2.97.88 5 3.61 5 6.71v6l2 2m-7 2a2 2 0 0 1-2 2a2 2 0 0 1-2-2"/></svg>';
+const COLORS = [["#ff5fa2", "Rosa"], ["#ffb547", "Âmbar"], ["#ffe9c7", "Branco quente"], ["#5ab8ff", "Azul"], ["#7cf29a", "Verde"], ["#b07cff", "Violeta"]];
+const FX = [["static", "Fixo"], ["breathe", "Respirar"], ["rainbow", "Arco-íris"], ["chase", "Perseguição"]];
+const ago = (ms) => { const s = Math.round(ms / 1000); return s < 60 ? s + " s" : Math.round(s / 60) + " min"; };
 const DEVS = [
-  { id: "fan", name: "Ventoinha", room: "Quarto", icon: "fan", on: true, val: 60, label: "Velocidade",
+  { id: "fan", name: "Ventoinha", icon: "fan", on: true, val: 60, label: "Velocidade",
     vars: (d) => ({ spin: d.on ? d.val / 100 : 0 }),
     meta: (d) => d.on ? "Ligada · " + d.val + "%" : "Desligada" },
-  { id: "bulb", name: "Candeeiro", room: "Sala", icon: "bulb", on: true, val: 80, label: "Brilho",
+  { id: "bulb", name: "Candeeiro", icon: "bulb", on: true, val: 80, label: "Brilho",
     vars: (d) => ({ lit: d.on ? 0.25 + 0.75 * d.val / 100 : 0 }),
     meta: (d) => d.on ? "Acesa · " + d.val + "%" : "Apagada" },
-  { id: "blind", name: "Estore", room: "Escritório", icon: "blind", on: true, val: 70, label: "Posição", cover: true, pos: 70,
+  { id: "blind", name: "Estore", icon: "blind", on: true, val: 70, label: "Posição", cover: true, pos: 70,
+    isOn: (d) => d.pos > 0.5 || d.val > 0,
+    power: (d) => { d.val = d.pos > 0.5 ? 0 : 100; document.getElementById("r-" + d.id).value = d.val; },
     vars: (d) => ({ pos: d.pos / 100, moving: Math.abs(d.pos - d.val) > 0.5 ? 1 : 0 }),
-    meta: (d) => Math.abs(d.pos - d.val) > 0.5 ? (d.val > d.pos ? "A abrir… " : "A fechar… ") + Math.round(d.pos) + "%" : d.pos < 0.5 ? "Fechado" : d.pos > 99.5 ? "Aberto" : "Aberto " + Math.round(d.pos) + "%" }
+    meta: (d) => Math.abs(d.pos - d.val) > 0.5 ? (d.val > d.pos ? "A abrir… " : "A fechar… ") + Math.round(d.pos) + "%" : d.pos < 0.5 ? "Fechado" : d.pos > 99.5 ? "Aberto" : "Aberto " + Math.round(d.pos) + "%",
+    extra: (d) => `<div class="btns"><button class="btn" type="button" data-go="100" data-id="${d.id}">Abrir</button><button class="btn" type="button" data-go="stop" data-id="${d.id}">Parar</button><button class="btn" type="button" data-go="0" data-id="${d.id}">Fechar</button></div>` },
+  { id: "door", name: "Porta da entrada", icon: "door", open: false, locked: true,
+    isOn: (d) => d.open,
+    power: (d) => { if (d.locked) d.warn = Date.now(); else d.open = !d.open; },
+    vars: (d) => ({ open: d.open ? 1 : 0, lock: d.locked ? 1 : 0 }),
+    meta: (d) => d.warn && Date.now() - d.warn < 2500 ? "Trancada: destranca primeiro" : d.open ? "Aberta" : d.locked ? "Fechada e trancada" : "Fechada",
+    extra: (d) => `<div class="btns"><button class="btn" type="button" id="x-door-open">Abrir</button><button class="btn" type="button" id="x-door-lock">Destrancar</button></div>`,
+    wire: (d) => {
+      const o = document.getElementById("x-door-open"), l = document.getElementById("x-door-lock");
+      const sync = () => { o.textContent = d.open ? "Fechar" : "Abrir"; l.textContent = d.locked ? "Destrancar" : "Trancar"; l.disabled = d.open; l.style.opacity = d.open ? 0.45 : 1; };
+      o.addEventListener("click", () => { DEVS_BY.door.power(d); sync(); ui(d); });
+      l.addEventListener("click", () => { if (!d.open) d.locked = !d.locked; d.warn = 0; sync(); ui(d); });
+      d.sync = sync; sync();
+    } },
+  { id: "bell", name: "Campainha", icon: "bell", at: 0, motion: false, pwIcon: BELL, pwLabel: "Tocar a campainha",
+    isOn: (d) => Date.now() - d.at < 4000 || d.motion,
+    power: (d) => { d.at = Date.now(); },
+    vars: (d) => ({ ring: clamp(1 - (Date.now() - d.at) / 4000), motion: d.motion ? 1 : 0 }),
+    meta: (d) => { const s = Date.now() - d.at; const r = s < 4000 ? "A tocar…" : d.at ? "Tocou há " + ago(s) : "Sem toques hoje"; return d.motion ? r + " · pessoa à porta" : r; },
+    extra: (d) => `<div class="btns"><button class="btn" type="button" id="x-bell-ring">Tocar</button></div><label class="tog"><input type="checkbox" id="x-bell-mot"> Pessoa detetada pela câmara</label>`,
+    wire: (d) => {
+      document.getElementById("x-bell-ring").addEventListener("click", () => { d.at = Date.now(); ui(d); });
+      document.getElementById("x-bell-mot").addEventListener("change", (e) => { d.motion = e.target.checked; ui(d); });
+    } },
+  { id: "led", name: "Fita LED", icon: "led", on: true, val: 75, label: "Brilho", rgb: "#ff5fa2", fx: "rainbow",
+    vars: (d) => ({ lit: d.on ? 0.25 + 0.75 * d.val / 100 : 0, rgb: d.rgb, fx: d.fx }),
+    meta: (d) => d.on ? "Acesa · " + d.val + "% · " + FX.find((f) => f[0] === d.fx)[1] : "Apagada",
+    extra: (d) => `<div class="sw" role="group" aria-label="Cor">${COLORS.map(([c, n]) => `<button type="button" class="swb" data-rgb="${c}" aria-label="${n}" style="background:${c}"></button>`).join("")}</div>
+      <div class="chips" role="group" aria-label="Efeito">${FX.map(([k, n]) => `<button class="chip" type="button" data-fx="${k}">${n}</button>`).join("")}</div>`,
+    wire: (d) => {
+      const root = document.getElementById("c-led");
+      const sync = () => { root.querySelectorAll(".swb").forEach((b) => b.classList.toggle("act", b.dataset.rgb === d.rgb && d.fx !== "rainbow")); root.querySelectorAll("[data-fx]").forEach((b) => b.classList.toggle("act", b.dataset.fx === d.fx)); };
+      root.addEventListener("click", (e) => {
+        const c = e.target.closest("[data-rgb]"), f = e.target.closest("[data-fx]");
+        if (c) { d.rgb = c.dataset.rgb; if (d.fx === "rainbow") d.fx = "static"; d.on = true; }
+        if (f) { d.fx = f.dataset.fx; d.on = true; }
+        if (c || f) { sync(); ui(d); }
+      });
+      sync();
+    } }
 ];
+const DEVS_BY = Object.fromEntries(DEVS.map((d) => [d.id, d]));
 const devs = document.getElementById("devs");
 devs.innerHTML = DEVS.map((d) => `
   <div class="rc glass" id="c-${d.id}">
     <div class="top"><canvas class="ic" id="i-${d.id}" aria-label="${esc(d.name)}"></canvas>
-      <button class="pw" type="button" id="p-${d.id}" aria-label="Ligar ou desligar ${esc(d.name)}">${PW}</button></div>
+      <button class="pw" type="button" id="p-${d.id}" aria-label="${esc(d.pwLabel || "Ligar ou desligar " + d.name)}">${d.pwIcon || PW}</button></div>
     <div><div class="nm">${esc(d.name)}</div><div class="meta" id="m-${d.id}"></div></div>
-    <label class="sl">${d.label}<input type="range" id="r-${d.id}" min="0" max="100" value="${d.val}"></label>
-    ${d.cover ? `<div class="btns"><button class="btn" type="button" data-go="100" data-id="${d.id}">Abrir</button><button class="btn" type="button" data-go="stop" data-id="${d.id}">Parar</button><button class="btn" type="button" data-go="0" data-id="${d.id}">Fechar</button></div>` : ""}
+    ${d.label ? `<label class="sl">${d.label}<input type="range" id="r-${d.id}" min="0" max="100" value="${d.val}"></label>` : ""}
+    ${d.extra ? d.extra(d) : ""}
   </div>`).join("");
 DEVS.forEach((d) => {
   d.ic = new Icon(document.getElementById("i-" + d.id), ICONS[d.icon]);
   d.cur = d.vars(d);
+  document.getElementById("p-" + d.id).addEventListener("click", () => { if (d.power) d.power(d); else d.on = !d.on; if (d.sync) d.sync(); ui(d); });
   const r = document.getElementById("r-" + d.id);
-  document.getElementById("p-" + d.id).addEventListener("click", () => {
-    if (d.cover) { d.val = d.pos > 0.5 ? 0 : 100; r.value = d.val; }
-    else d.on = !d.on;
-    ui(d);
-  });
-  r.addEventListener("input", () => { d.val = +r.value; if (!d.cover && d.val > 0) d.on = true; if (!d.cover && d.val === 0) d.on = false; ui(d); });
+  if (r) r.addEventListener("input", () => { d.val = +r.value; if (!d.cover) d.on = d.val > 0; ui(d); });
+  if (d.wire) d.wire(d);
 });
 devs.addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]"); if (!b) return;
-  const d = DEVS.find((x) => x.id === b.dataset.id);
+  const d = DEVS_BY[b.dataset.id];
   d.val = b.dataset.go === "stop" ? Math.round(d.pos) : +b.dataset.go;
   document.getElementById("r-" + d.id).value = d.val; ui(d);
 });
 function ui(d) {
-  const on = d.cover ? d.pos > 0.5 || d.val > 0 : d.on;
-  document.getElementById("c-" + d.id).classList.toggle("on", on);
-  document.getElementById("m-" + d.id).textContent = d.meta(d);
+  document.getElementById("c-" + d.id).classList.toggle("on", d.isOn ? d.isOn(d) : !!d.on);
+  const m = d.meta(d), el = document.getElementById("m-" + d.id);
+  if (el.textContent !== m) el.textContent = m;
 }
 DEVS.forEach(ui);
 
@@ -472,7 +585,8 @@ function frame(now) {
   DEVS.forEach((d) => {
     if (d.cover && Math.abs(d.pos - d.val) > 0.01) { const step = 22 * real; d.pos += clamp(d.val - d.pos, -step, step); ui(d); }
     const tgt = d.vars(d), k = 1 - Math.exp(-real * 6);
-    for (const key in tgt) d.cur[key] = W.still ? tgt[key] : d.cur[key] + (tgt[key] - d.cur[key]) * k;
+    for (const key in tgt) d.cur[key] = W.still || typeof tgt[key] !== "number" ? tgt[key] : d.cur[key] + (tgt[key] - d.cur[key]) * k;
+    if (d.id === "bell" || d.id === "door") ui(d);
     if (visible.has(d.ic.c)) d.ic.draw(d.cur, T, dt);
   });
   const day = isDay(W.hour);
