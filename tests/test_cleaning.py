@@ -176,3 +176,20 @@ async def test_model_and_service(hass: HomeAssistant) -> None:
     await hass.services.async_call("pine3_wall", "clean_room", {"area_id": r.areas["Sala"]}, blocking=True)
     assert r.calls[-1] == ("app_segment_clean", [16])
     async_unload_api(hass)
+
+
+async def test_several_rooms_in_one_cleaning(hass: HomeAssistant) -> None:
+    r = Robot(hass)
+    c = await _cleaner(hass)
+    await c.async_clean([r.areas["Cozinha"], r.areas["Sala"], r.areas["Sala"]], "vac_and_mop")
+    assert r.calls == [("app_segment_clean", [17, 16])]
+    r.calls.clear()
+    with pytest.raises(ServiceValidationError, match="noutro piso: Quarto do Pedro"):  # nothing starts
+        await c.async_clean([r.areas["Sala"], r.areas["Quarto do Pedro"]], "vacuum")
+    assert r.calls == []
+    await async_setup_api(hass)
+    await async_setup_services(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await hass.services.async_call("pine3_wall", "clean_room", {"area_id": [r.areas["Sala"], r.areas["Cozinha"]], "mode": "vac_and_mop"}, blocking=True)
+    assert r.calls == [("app_segment_clean", [16, 17])]
+    async_unload_api(hass)

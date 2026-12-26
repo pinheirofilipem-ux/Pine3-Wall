@@ -506,7 +506,9 @@ class RoomsPage(kit: Kit, home: Home, nav: Nav) : Page(kit) {
         val specs = fromLayout ?: Lay.rooms(home).map { r -> LCard("room", if (Lay.isBigRoom(home, r.id)) "big" else "normal", r.id, null, null) }
         val roomCount = specs.count { it.type == "room" }
         view = pageOf(kit) { w ->
-            w.addView(hero(kit, Tr.pl(roomCount, "divisão", "divisões", "room", "rooms"), Tr.t("Divisões")))
+            // "Limpar": várias divisões na mesma limpeza
+            val clean = if (Lay.edit == null && home.rooms.any { !it.hidden && it.clean != null }) (kit.ctx as? android.app.Activity)?.let { act -> kit.pill(Tr.t("Limpar"), "mdi:robot-vacuum", false) { CleanPicker(act, kit).show() } } else null
+            w.addView(hero(kit, Tr.pl(roomCount, "divisão", "divisões", "room", "rooms"), Tr.t("Divisões"), clean))
             val sh = kit.short
             val g = if (sh) Grid(kit.ctx, kit.dp(210), kit.dp(kit.clamp(116f, (kit.hdp - 226f) / 3f, 250f).toInt()), kit.dp(14)).also { it.list = kit.list }
             else Grid(kit.ctx, kit.dp(230), kit.dp(250), kit.dp(20)).also { it.list = kit.list }

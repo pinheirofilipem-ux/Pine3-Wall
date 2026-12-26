@@ -127,12 +127,12 @@
       }
     },
     "clean_room": {
-      "name": "Clean a room",
-      "description": "Sends the robot to vacuum, or vacuum and mop, one room.",
+      "name": "Clean rooms",
+      "description": "Sends the robot to vacuum, or vacuum and mop, one or more rooms in one go.",
       "fields": {
         "area_id": {
           "name": "Room",
-          "description": "The area to clean."
+          "description": "The areas to clean."
         },
         "mode": {
           "name": "Mode",

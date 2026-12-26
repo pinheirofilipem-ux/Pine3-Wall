@@ -86,6 +86,7 @@ clean_room:
       required: true
       selector:
         area:
+          multiple: true
     mode:
       default: vacuum
       selector:

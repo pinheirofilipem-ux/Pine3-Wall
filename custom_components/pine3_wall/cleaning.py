@@ -249,12 +249,36 @@ class Cleaner:
     def _say(self, pt: str, en: str) -> str:
         return en if self.settings.get("language") == "en" else pt
 
-    async def async_clean(self, area_id: str, mode: str = VACUUM, vacuum: str | None = None, context: Context | None = None) -> None:
-        """Clean one room. The errors are shown on the panel, in its language."""
+    async def async_clean(self, area_ids: str | list[str], mode: str = VACUUM, vacuum: str | None = None, context: Context | None = None) -> None:
+        """Clean one or more rooms, in one go. The errors are shown on the panel, in its language.
+
+        Every room is checked before anything starts, so a robot never cleans only some of the rooms asked for.
+        """
+        jobs: dict[str, tuple[list[str], list[int]]] = {}  # robot -> (areas, segments of its map)
+        for area_id in dict.fromkeys([area_ids] if isinstance(area_ids, str) else area_ids):
+            robot, segs = self._check(area_id, mode, vacuum)
+            areas, found = jobs.setdefault(robot, ([], []))
+            if areas and bool(found) != bool(segs):  # can't be one job: known only by Home Assistant or only by the map
+                raise ServiceValidationError(self._say("O robô não consegue limpar estas divisões juntas", "The robot can't clean these rooms together"))
+            areas.append(area_id)
+            found.extend(x for x in segs if x not in found)
+        for robot, (areas, segs) in jobs.items():
+            await self._set_mode(robot, mode, context)
+            if segs:
+                # what the Roborock integration itself sends to clean rooms of the current map
+                data = {"entity_id": robot, "command": "app_segment_clean", "params": [{"segments": segs}]}
+                await self.hass.services.async_call("vacuum", "send_command", data, blocking=True, context=context)
+            else:
+                await self.hass.services.async_call("vacuum", "clean_area", {"entity_id": robot, "cleaning_area_id": areas}, blocking=True, context=context)
+
+    def _check(self, area_id: str, mode: str, vacuum: str | None) -> tuple[str, list[int]]:
+        """The robot for a room and the room's segments on the map it is on (none: Home Assistant cleans it by area)."""
+        area = ar.async_get(self.hass).async_get_area(area_id)
+        name = area.name if area else area_id
         vacuum = vacuum or self.vacuum_for(area_id)
         segs = self.segments(vacuum, area_id) if vacuum else []
         if not vacuum or not (segs or self._by_area(vacuum, area_id)):
-            raise ServiceValidationError(self._say("O robô não conhece esta divisão", "The robot doesn't know this room"))
+            raise ServiceValidationError(self._say(f"O robô não conhece esta divisão: {name}", f"The robot doesn't know this room: {name}"))
         state = self.hass.states.get(vacuum)
         if not state or state.state in ("unavailable", "unknown"):
             raise HomeAssistantError(self._say("O robô não está disponível", "The robot is not available"))
@@ -263,14 +287,8 @@ class Cleaner:
         if segs and (now := self._current_map(vacuum)):
             segs = [(f, s) for f, s in segs if f == now["flag"]]
             if not segs:
-                raise ServiceValidationError(self._say("O robô está noutro piso", "The robot is on another floor"))
-        await self._set_mode(vacuum, mode, context)
-        if segs:
-            # what the Roborock integration itself sends to clean rooms of the current map
-            data = {"entity_id": vacuum, "command": "app_segment_clean", "params": [{"segments": [s for _, s in segs]}]}
-            await self.hass.services.async_call("vacuum", "send_command", data, blocking=True, context=context)
-        else:
-            await self.hass.services.async_call("vacuum", "clean_area", {"entity_id": vacuum, "cleaning_area_id": [area_id]}, blocking=True, context=context)
+                raise ServiceValidationError(self._say(f"O robô está noutro piso: {name}", f"The robot is on another floor: {name}"))
+        return vacuum, [s for _, s in segs]
 
 
 def cleaner(hass: HomeAssistant) -> Cleaner:
