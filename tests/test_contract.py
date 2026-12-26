@@ -85,7 +85,7 @@ def test_tokens_consistent() -> None:
     tokens = json.loads((ROOT / "schema/tokens.json").read_text())
     keys = [t["key"] for t in tokens["themes"]]
     assert len(keys) == len(set(keys))
-    assert {t["group"] for t in tokens["themes"]} <= {"dark", "ambient", "vivid", "light"}
+    assert {t["group"] for t in tokens["themes"]} <= {"dark", "ambient", "vivid", "light", "festive"}
     for key in ("theme", "theme_day", "theme_night"):
         assert DEFAULT_SETTINGS[key] in keys
     assert DEFAULT_SETTINGS["card_color"] in tokens["card_colors"]

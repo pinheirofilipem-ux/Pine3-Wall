@@ -3,7 +3,7 @@
 
 import {
   SHOWN, TOGGLE, DETAIL, SECTIONS, SECTION_ICON, DOMAIN_ICON, DEVICE_CLASS_ICON, ACCENT, STATE_PT, WEATHER_PT, WEATHER_ICON,
-  BIN_PT, NAME_ICON, THEMES, LIGHT_THEMES, VIVID_THEMES, AMBIENT_THEMES, CARD_COLORS, ACCENTS, PERSON_COLORS, DOCK_ITEMS, DEFAULTS, THEME_NAMES, esc, dom, store, loadFonts,
+  BIN_PT, NAME_ICON, THEMES, LIGHT_THEMES, VIVID_THEMES, AMBIENT_THEMES, FESTIVE_THEMES, SNOW_THEMES, CARD_COLORS, ACCENTS, PERSON_COLORS, DOCK_ITEMS, DEFAULTS, THEME_NAMES, esc, dom, store, loadFonts,
 } from "./const.js";
 import { css } from "./styles.js";
 import { t, tp, num, locale, setLang, lang } from "./i18n.js";
@@ -18,6 +18,7 @@ import { familyView, bindFamily, cssFamily } from "./family.js";
 import { upcomingCard } from "./calendar.js";
 import { choresCard } from "./chores.js";
 import { ambientView, tickAmbient, cssAmbient } from "./ambient.js";
+import { Snow, cssSnow } from "./snow.js";
 
 // the version of this file, from its URL (/pine3_wall/<version>/…): differs from the integration's when the browser kept an old copy
 const FRONT_VERSION = (import.meta.url.match(/\/(\d+\.\d+\.\d+)\//) || [])[1] || null;
@@ -112,6 +113,7 @@ class Pine3WallPanel extends HTMLElement {
     this._wake = null;
     window.removeEventListener("resize", this._onResize);
     document.fonts?.removeEventListener?.("loadingdone", this._onResize);
+    this._snow?.set(false);
     this._restorePage();
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = null;
@@ -1321,15 +1323,15 @@ class Pine3WallPanel extends HTMLElement {
         </div>
         ${(() => {
           // themes: dark and light; automatic = one for the day and one for the night, by sunrise and sunset
-          const keys = Object.keys(THEMES), dark = keys.filter((k) => !LIGHT_THEMES.has(k) && !VIVID_THEMES.has(k) && !AMBIENT_THEMES.has(k)), amb = keys.filter((k) => AMBIENT_THEMES.has(k)), vivid = keys.filter((k) => VIVID_THEMES.has(k)), lightK = keys.filter((k) => LIGHT_THEMES.has(k));
-          const grid = (attr, cur, list) => `<div class="bgs">${list.map((k) => `<div class="bgc ${k === cur ? "act" : ""}" data-${attr}="${k}"><div style="background:${THEMES[k]}"></div><span>${t(THEME_NAMES[k])}</span></div>`).join("")}</div>`;
+          const keys = Object.keys(THEMES), dark = keys.filter((k) => !LIGHT_THEMES.has(k) && !VIVID_THEMES.has(k) && !AMBIENT_THEMES.has(k) && !FESTIVE_THEMES.has(k)), fest = keys.filter((k) => FESTIVE_THEMES.has(k)), amb = keys.filter((k) => AMBIENT_THEMES.has(k)), vivid = keys.filter((k) => VIVID_THEMES.has(k)), lightK = keys.filter((k) => LIGHT_THEMES.has(k));
+          const grid = (attr, cur, list) => `<div class="bgs">${list.map((k) => `<div class="bgc ${k === cur ? "act" : ""} ${SNOW_THEMES.has(k) ? "snowy" : ""}" data-${attr}="${k}"><div style="background:${THEMES[k]}"></div><span>${t(THEME_NAMES[k])}</span></div>`).join("")}</div>`;
           const auto = d.appearance === "auto";
           const sun = this._s("sun.sun");
           return `<div class="panel glass"><h3 style="margin-top:0">${t("Fundo")}</h3><p>${t("O ambiente por trás dos cartões. Os fundos claros põem todo o painel em modo claro.")}</p>
             <div class="opts">${this._choice("appearance", auto ? "auto" : "fixed", [["fixed", t("Fixo")], ["auto", t("Automático")]], t("Modo"),
               auto ? (sun ? t("Usa o fundo de dia entre o nascer e o pôr do sol (sun.sun) e o de noite no resto do tempo.") : t("Sem a entidade sun.sun: usa o fundo de dia das 7h às 19h.")) : t("Um fundo sempre igual, ou um para o dia e outro para a noite, ao nascer e ao pôr do sol."))}</div>
-            ${auto ? `<h3>${t("De dia")}</h3>${grid("themeday", d.theme_day || "linho", [...lightK, ...vivid, ...amb, ...dark])}<h3>${t("À noite")}</h3>${grid("themenight", d.theme_night || "ameixa", [...amb, ...dark, ...vivid, ...lightK])}`
-              : `<h3>${t("Ambiente")}</h3>${grid("theme", d.theme, amb)}<h3>${t("Vivos")}</h3>${grid("theme", d.theme, vivid)}<h3>${t("Escuros")}</h3>${grid("theme", d.theme, dark)}<h3>${t("Claros")}</h3>${grid("theme", d.theme, lightK)}`}</div>`;
+            ${auto ? `<h3>${t("De dia")}</h3>${grid("themeday", d.theme_day || "linho", [...lightK, ...vivid, ...amb, ...dark, ...fest])}<h3>${t("À noite")}</h3>${grid("themenight", d.theme_night || "ameixa", [...amb, ...dark, ...vivid, ...lightK, ...fest])}`
+              : `<h3>${t("Festivos")}</h3>${grid("theme", d.theme, fest)}<h3>${t("Ambiente")}</h3>${grid("theme", d.theme, amb)}<h3>${t("Vivos")}</h3>${grid("theme", d.theme, vivid)}<h3>${t("Escuros")}</h3>${grid("theme", d.theme, dark)}<h3>${t("Claros")}</h3>${grid("theme", d.theme, lightK)}`}</div>`;
         })()}`;
     } else if (sec === "home") {
       const wxs = this._weather.entities(this._hass);
@@ -1902,11 +1904,12 @@ class Pine3WallPanel extends HTMLElement {
     this.classList.toggle("lite", this._liteFx());
     if (!this._app) {
       // the dock lives outside the redrawn part, so it doesn't flicker or replay its animation on every update
-      root.innerHTML = `<style></style><div id="app"></div><nav class="dock" hidden><i class="blob"></i></nav><button class="cmore" hidden><ha-icon icon="mdi:dots-vertical"></ha-icon></button>`;
+      root.innerHTML = `<style></style><div id="app"></div><canvas class="snow" hidden></canvas><nav class="dock" hidden><i class="blob"></i></nav><button class="cmore" hidden><ha-icon icon="mdi:dots-vertical"></ha-icon></button>`;
       this._moreEl = root.querySelector(".cmore");
       this._moreEl.addEventListener("click", () => this._mainMenu());
       this._styleEl = root.querySelector("style");
       this._app = root.getElementById("app");
+      this._snow = new Snow(root.querySelector(".snow"), () => !!(this._modal || this._saver));
       this._dockEl = root.querySelector(".dock");
       new ResizeObserver(() => this._placeBlob(false)).observe(this._dockEl); // fonts loading, window size…
       this._bindSwipe(this._app);
@@ -1918,9 +1921,10 @@ class Pine3WallPanel extends HTMLElement {
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
     this._pageColor(themeKey);
+    this._snow.set(SNOW_THEMES.has(themeKey), anim);
     this._insets();
     if (this._styleLight !== light) {
-      const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}`;
+      const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}${cssSnow}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;
       this._styleLight = light;
     }

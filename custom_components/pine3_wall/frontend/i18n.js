@@ -261,7 +261,7 @@ export const EN = {
   "Cor dos cartões": "Card color", "Superfície suave dos cartões ligados.": "Soft surface of lit cards.",
   "Cor de destaque": "Highlight color", "Ícones acesos, pontos das luzes, sliders e contadores.": "Lit icons, light dots, sliders and counters.",
   "Fundo": "Background",
-  "Ameixa": "Plum", "Pinheiro": "Pine", "Noite": "Night", "Aurora": "Aurora", "Areia": "Sand", "Oceano": "Ocean",
+  "Natal": "Christmas", "Festivos": "Festive", "Ameixa": "Plum", "Pinheiro": "Pine", "Noite": "Night", "Aurora": "Aurora", "Areia": "Sand", "Oceano": "Ocean",
   "Ecrã inicial": "Home screen", "O que aparece no início.": "What shows on the home screen.",
   "Meteorologia": "Weather", "Pílula com a temperatura e o estado do tempo. Toca nela para ver a previsão.": "Pill with temperature and conditions. Tap it to see the forecast.",
   "Fonte do tempo": "Weather source",

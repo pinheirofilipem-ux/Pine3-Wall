@@ -94,6 +94,7 @@ class MainActivity : Activity(), Nav {
 
     private var bell: BellDialog? = null
     private lateinit var gear: View
+    private lateinit var snow: SnowView
     private lateinit var editBar: LinearLayout
 
     /** O menu "⋮": editar o ecrã (início, divisões ou uma divisão) e as definições. */
@@ -214,6 +215,8 @@ class MainActivity : Activity(), Nav {
 
         root = FrameLayout(this).apply { clipChildren = false }
         root.background = ThemeBackground(Themes.get("ameixa"))
+        snow = SnowView(this) { saver != null || PanelState.dialogs > 0 }.apply { visibility = View.GONE }
+        root.addView(snow, FrameLayout.LayoutParams(-1, -1))
         // deslizar para a esquerda/direita: a vista seguinte/anterior da dock (não dentro de uma divisão nem no modo de edição)
         content = SwipeFrame(this, { Lay.edit == null && roomId == null && Ha.home != null && dockKeys().size > 1 }) { dir -> swipeTab(dir) }
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
@@ -445,6 +448,7 @@ class MainActivity : Activity(), Nav {
             themeKey = theme.key; Tr.en = en
             kit.applyTheme(theme)
             root.background = ThemeBackground(theme)
+            snow.visibility = if (theme.snow) View.VISIBLE else View.GONE
             buildDock()
         }
         return changed
