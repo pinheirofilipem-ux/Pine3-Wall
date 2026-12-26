@@ -211,6 +211,23 @@ object Ha {
         }.start()
     }
 
+    private val pendingAction = ConcurrentHashMap<Int, (String?) -> Unit>()
+
+    /** Chama um serviço do HA e diz na main thread como correu: null se correu bem, ou a mensagem do erro. */
+    fun action(domain: String, service: String, data: JSONObject, cb: (String?) -> Unit) {
+        val id = ids.incrementAndGet()
+        pendingAction[id] = cb
+        val offline = { pendingAction.remove(id)?.let { f -> main.post { f(Tr.s("Sem ligação ao Home Assistant", "Not connected to Home Assistant")) } } }
+        Thread {
+            try {
+                val socket = ws
+                if (socket == null) offline()
+                else socket.send(JSONObject().put("id", id).put("type", "call_service").put("domain", domain).put("service", service).put("service_data", data).toString())
+            } catch (_: Exception) { offline() }
+        }.start()
+        main.postDelayed({ pendingAction.remove(id) }, 60_000) // o robô pode demorar a responder: não é um erro
+    }
+
     /** Chama um serviço do HA (sem esperar pelo resultado). */
     fun call(domain: String, service: String, entityIds: List<String>, data: JSONObject? = null) {
         if (entityIds.isEmpty()) return
@@ -308,7 +325,11 @@ object Ha {
         }
         val m = try { JSONObject(text) } catch (_: Exception) { return }
         when (m.optString("type")) {
-            "result" -> if (pending.containsKey(m.optInt("id"))) {
+            "result" -> if (pendingAction.containsKey(m.optInt("id"))) {
+                val cb = pendingAction.remove(m.optInt("id"))
+                val err = if (m.optBoolean("success")) null else m.optJSONObject("error")?.optString("message").orEmpty().ifBlank { "?" }
+                if (cb != null) main.post { cb(err) }
+            } else if (pending.containsKey(m.optInt("id"))) {
                 val cb = pending.remove(m.optInt("id"))
                 val res = if (m.optBoolean("success")) m.optJSONObject("result") ?: JSONObject() else null
                 if (cb != null) main.post { cb(res) }

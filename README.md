@@ -122,7 +122,10 @@ Everything is built automatically from Home Assistant and kept up to date when y
     device's readings and a big on/off button. ⚙ opens the whole device (settings and diagnostics).
   - **Climate** (Tado, HomeKit, AC units…): target ring, heat/cool range, modes, fan, swing and presets; a **Climate screen** with every unit.
   - **Robot vacuum** (Roborock): status, battery, **routines**, start/pause/dock/locate, suction, **clean chosen rooms** (`roborock.get_maps`),
-    the map and the everyday controls; a wide card in its room with "clean this room".
+    the map and the everyday controls; a wide card in its room.
+  - **Clean a room**: every room the robot knows has a robot button on its card and a bar in its screen, with **Vacuum** and
+    **Vacuum + mop**. Rooms are matched by name (or by the area's aliases in Home Assistant); for a different name, map the areas in the
+    vacuum's settings in Home Assistant (2026.3+) or add the robot's name for the room as an alias of the area.
   - **Cameras**: the last picture only (never streams on its own); live video on tap with the doors beside it ("choose doors").
   - **Locks** need two taps to unlock. **Covers**, fans, purifiers, media players, Apple TV and HomePod have their own cards.
 - **Summary cards**: Climate, Security (doors, windows, locks), Vacuum and Now playing.
@@ -214,6 +217,7 @@ Services for automations (target one or more tablets; no target = all of them):
 | `pine3_wall.show_camera` | Opens a camera's live video. |
 | `pine3_wall.notify` | Shows a message on the screen ("Dinner is ready"), waking it. |
 | `pine3_wall.screensaver` | Turns the screensaver on or off. |
+| `pine3_wall.clean_room` | Sends the robot vacuum to a room: `area_id` and `mode` (`vacuum` or `vac_and_mop`). |
 
 ## The web panel
 The same panel as the tablets, in any browser or on a phone:

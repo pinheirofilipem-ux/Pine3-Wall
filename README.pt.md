@@ -126,7 +126,10 @@ Tudo é montado automaticamente a partir do Home Assistant e atualizado quando a
   - **Clima** (Tado, HomeKit, ares condicionados…): anel da temperatura, intervalo calor/frio, modos, ventilação, oscilação e presets; um
     **ecrã de Clima** com todos.
   - **Aspirador** (Roborock): estado, bateria, **rotinas**, iniciar/pausa/base/localizar, potência, **limpar as divisões escolhidas**
-    (`roborock.get_maps`), o mapa e os controlos do dia a dia; um cartão largo na sua divisão com "limpar esta divisão".
+    (`roborock.get_maps`), o mapa e os controlos do dia a dia; um cartão largo na sua divisão.
+  - **Limpar uma divisão**: cada divisão que o robô conhece tem um botão do robô no seu cartão e uma barra no seu ecrã, com **Aspirar** e
+    **Aspirar + lavar**. As divisões são associadas pelo nome (ou pelos nomes alternativos da área no Home Assistant); se o nome for outro,
+    associa as áreas nas definições do aspirador no Home Assistant (2026.3+) ou junta à área, como nome alternativo, o nome que ela tem no robô.
   - **Câmaras**: só a última imagem (nunca liga o vídeo sozinha); o vídeo ao vivo ao tocar, com as portas ao lado ("escolher portas").
   - **Fechaduras** precisam de dois toques para abrir. **Estores**, ventoinhas, purificadores, leitores, Apple TV e HomePod têm cartões próprios.
 - **Cartões de resumo**: Clima, Segurança (portas, janelas, fechaduras), Aspirador e A tocar.
@@ -220,6 +223,7 @@ Serviços para automações (um ou mais tablets; sem alvo, todos):
 | `pine3_wall.show_camera` | Abre o vídeo ao vivo de uma câmara. |
 | `pine3_wall.notify` | Mostra uma mensagem no ecrã ("O jantar está na mesa"), acordando-o. |
 | `pine3_wall.screensaver` | Liga ou desliga o screensaver. |
+| `pine3_wall.clean_room` | Manda o robô limpar uma divisão: `area_id` e `mode` (`vacuum` ou `vac_and_mop`). |
 
 ## O painel web
 O mesmo painel dos tablets, em qualquer browser ou no telemóvel:

@@ -169,6 +169,29 @@
         },
         "hidden": {
           "type": "boolean"
+        },
+        "clean": {
+          "type": "object",
+          "description": "The robot vacuum that can clean this room (only when one knows it) and the modes it has; start it with the service pine3_wall.clean_room {area_id, mode}.",
+          "required": [
+            "entity",
+            "modes"
+          ],
+          "properties": {
+            "entity": {
+              "$ref": "#/$defs/entity_id"
+            },
+            "modes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "vacuum",
+                  "vac_and_mop"
+                ]
+              }
+            }
+          }
         }
       }
     },

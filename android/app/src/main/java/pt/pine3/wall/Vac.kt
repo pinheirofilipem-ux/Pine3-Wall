@@ -83,6 +83,33 @@ object Vac {
         Ha.call("vacuum", "send_command", listOf(id), JSONObject().put("command", "app_segment_clean").put("params", org.json.JSONArray().put(JSONObject().put("segments", org.json.JSONArray(segs.toList())))))
     }
 
+    /** Os modos de limpeza de uma divisão: chave, nome e ícone. */
+    val MODES = listOf(Triple("vacuum", "Aspirar", "mdi:robot-vacuum"), Triple("vac_and_mop", "Aspirar + lavar", "mdi:water-outline"))
+
+    /** Manda o robô limpar uma divisão; a integração escolhe primeiro o modo e só depois o arranca. */
+    fun cleanRoom(ctx: android.content.Context, room: Room, mode: String) {
+        val label = Tr.t(MODES.first { it.first == mode }.second)
+        fun toast(s: String) = android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_LONG).show()
+        toast("$label · ${room.name}")
+        Ha.action("pine3_wall", "clean_room", JSONObject().put("area_id", room.id).put("mode", mode)) { err ->
+            if (err != null) toast(Tr.s("O robô não arrancou: ", "The robot didn't start: ") + err)
+        }
+    }
+
+    /** O robô está a limpar (então os botões passam a Pausar e Base)? */
+    fun busy(id: String) = Fmt.state(id)?.state == "cleaning"
+
+    /** Menu do botão do robô no cartão de uma divisão. */
+    fun menu(anchor: View, room: Room, clean: Clean) {
+        PopupMenu(anchor.context, anchor).apply {
+            fun item(label: String, f: () -> Unit) = menu.add(Tr.t(label)).setOnMenuItemClickListener { f(); true }
+            if (busy(clean.entity)) {
+                item("Pausar") { Ha.call("vacuum", "pause", listOf(clean.entity)) }
+                item("Voltar à base") { Ha.call("vacuum", "return_to_base", listOf(clean.entity)) }
+            } else MODES.filter { it.first in clean.modes }.forEach { (mode, label, _) -> item(label) { cleanRoom(anchor.context, room, mode) } }
+        }.show()
+    }
+
     private val imgCache = HashMap<String, Pair<String, android.graphics.Bitmap>>()
 
     /** O mapa desenhado pelo robô (uma entidade image.* por mapa), com cache enquanto a imagem não muda. */
@@ -158,7 +185,7 @@ class VacCard(private val kit: Kit, private val dev: Dev, private val room: Room
         bar.background = kit.rounded(kit.accent, 4)
         if (pct != null) barTrack.post { (bar.layoutParams as FrameLayout.LayoutParams).width = (barTrack.width * pct.coerceIn(2.0, 100.0) / 100.0).toInt(); bar.requestLayout() }
 
-        val seg = Vac.segment(dev.id, dev, room)
+        val seg = if (room?.clean != null) null else Vac.segment(dev.id, dev, room) // a barra de limpeza da divisão já tem os modos
         val fans = (0 until (s?.attrs?.optJSONArray("fan_speed_list")?.length() ?: 0)).map { s!!.attrs.optJSONArray("fan_speed_list")!!.getString(it) }
         val sig = "$state|$errOn|$seg|${fans.size}|$na|$active"
         if (sig == lastSig) return
@@ -181,5 +208,55 @@ class VacCard(private val kit: Kit, private val dev: Dev, private val room: Room
             PopupMenu(kit.ctx, v).apply { fans.forEach { f -> menu.add(Vac.fanLabel(f)).setOnMenuItemClickListener { Ha.call("vacuum", "set_fan_speed", listOf(dev.id), JSONObject().put("fan_speed", f)); true } } }.show()
         }
         q(Tr.t("Localizar"), "mdi:map-marker-radius-outline") { Ha.call("vacuum", "locate", listOf(dev.id)) }
+    }
+}
+
+/** Barra de limpeza no ecrã de uma divisão: o estado do robô e um toque para "Aspirar" ou "Aspirar + lavar" (.rclean do painel web). */
+class CleanBar(private val kit: Kit, private val room: Room, private val clean: Clean, onOpen: (String) -> Unit) : LinearLayout(kit.ctx) {
+    private val st = kit.text("", 14f, kit.muted).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END }
+    private val btns = LinearLayout(kit.ctx).apply { gravity = Gravity.CENTER_VERTICAL }
+    private val dev = Ha.home?.rooms?.flatMap { it.devices }?.firstOrNull { it.id == clean.entity }
+    private var lastSig = ""
+
+    init {
+        gravity = Gravity.CENTER_VERTICAL
+        background = kit.glass(26)
+        setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12))
+        val info = LinearLayout(kit.ctx).apply { gravity = Gravity.CENTER_VERTICAL; isClickable = true; setOnClickListener { onOpen(clean.entity) } }
+        info.addView(FrameLayout(kit.ctx).apply {
+            background = kit.circle(Color.parseColor("#30D158"))
+            addView(kit.icon("mdi:robot-vacuum", Color.parseColor("#06210F"), 22), FrameLayout.LayoutParams(kit.dp(22), kit.dp(22), Gravity.CENTER))
+        }, LayoutParams(kit.dp(42), kit.dp(42)).apply { marginEnd = kit.dp(14) })
+        info.addView(LinearLayout(kit.ctx).apply {
+            orientation = VERTICAL
+            addView(kit.text(Tr.t("Limpar esta divisão"), 17f, kit.fg, 500, display = true).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END })
+            addView(st)
+        }, LayoutParams(0, -2, 1f))
+        // num ecrã estreito os botões vão para a linha de baixo
+        if (kit.wdp < 600) {
+            orientation = VERTICAL
+            addView(info, LayoutParams(-1, -2)); addView(btns, LayoutParams(-1, -2).apply { topMargin = kit.dp(12) })
+        } else { addView(info, LayoutParams(0, -2, 1f)); addView(btns) }
+        update()
+    }
+
+    fun update() {
+        val s = Fmt.state(clean.entity)
+        val na = s == null || s.state == "unavailable"
+        st.text = listOfNotNull(Fmt.sub(Vac.member(dev, "sensor", "status") ?: clean.entity).substringBefore(" · "), Vac.battery(clean.entity, dev)?.let { "$it%" }).joinToString(" · ")
+        val busy = Vac.busy(clean.entity)
+        val sig = "$na|$busy"
+        if (sig == lastSig) return
+        lastSig = sig
+        btns.removeAllViews()
+        btns.alpha = if (na) 0.5f else 1f
+        fun b(label: String, icon: String, main: Boolean, f: () -> Unit) = btns.addView(
+            kit.pill(Tr.t(label), icon, main) { if (!na) f() }.apply { gravity = Gravity.CENTER },
+            if (kit.wdp < 600) LayoutParams(0, -2, 1f).apply { if (btns.childCount > 0) marginStart = kit.dp(10) } else LayoutParams(-2, -2).apply { marginStart = kit.dp(10) },
+        )
+        if (busy) {
+            b("Pausar", "mdi:pause", true) { Ha.call("vacuum", "pause", listOf(clean.entity)) }
+            b("Base", "mdi:home-import-outline", false) { Ha.call("vacuum", "return_to_base", listOf(clean.entity)) }
+        } else Vac.MODES.filter { it.first in clean.modes }.forEach { (mode, label, icon) -> b(label, icon, false) { Vac.cleanRoom(kit.ctx, room, mode) } }
     }
 }

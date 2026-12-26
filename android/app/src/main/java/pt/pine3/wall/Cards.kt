@@ -64,6 +64,10 @@ class RoomCard(private val kit: Kit, private val room: Room, dense: Boolean, pri
     private val ids = room.devices.filter { !it.hidden }.map { it.id }
     private val ri = IconCircle(kit, if (short) 42 else if (dense) 38 else 52, if (short || dense) 22 else 26, room.icon)
     private val pw = IconCircle(kit, if (short) 50 else if (dense) 44 else 64, if (short || dense) 24 else 28, "mdi:power")
+    /** O robô: um toque abre o menu Aspirar / Aspirar + lavar (só se um robô conhecer a divisão). */
+    private val clean = if (Lay.edit == null) room.clean else null
+    private val rbDp = if (kit.list) 46 else if (short || dense) 40 else 46
+    private val rb = IconCircle(kit, rbDp, if (short || dense) 20 else 22, "mdi:robot-vacuum")
     private val nm = kit.text(room.name, if (short) 19f else 22f, kit.ink, 500, display = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
     private val meta = kit.text("", if (short) 14f else 16f, kit.ink).oneLine()
     private val dots = Dots(kit.ctx, kit)
@@ -76,6 +80,7 @@ class RoomCard(private val kit: Kit, private val room: Room, dense: Boolean, pri
         val pad = kit.dp(if (short || dense) 16 else 22)
         isClickable = true
         setOnClickListener { onOpen() }
+        clean?.let { c -> rb.setOnClickListener { Vac.menu(rb, room, c) } }
         if (kit.list) {
             val row = LinearLayout(kit.ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(16), kit.dp(12), kit.dp(16), kit.dp(12)) }
             row.addView(ri, LinearLayout.LayoutParams(kit.dp(42), kit.dp(42)).apply { marginEnd = kit.dp(14) })
@@ -83,6 +88,7 @@ class RoomCard(private val kit: Kit, private val room: Room, dense: Boolean, pri
             nm.maxLines = 1; tx.addView(nm); tx.addView(meta)
             row.addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
             row.addView(tmp, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = kit.dp(12) })
+            if (clean != null) row.addView(rb, LinearLayout.LayoutParams(kit.dp(rbDp), kit.dp(rbDp)).apply { marginEnd = kit.dp(8) })
             row.addView(pw, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)))
             addView(row, LayoutParams(-1, -2))
             pw.setOnClickListener {
@@ -95,6 +101,7 @@ class RoomCard(private val kit: Kit, private val room: Room, dense: Boolean, pri
         val row1 = LinearLayout(kit.ctx).apply { gravity = Gravity.TOP }
         row1.addView(ri)
         row1.addView(View(kit.ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        if (clean != null) row1.addView(rb, LinearLayout.LayoutParams(kit.dp(rbDp), kit.dp(rbDp)).apply { marginEnd = kit.dp(8) })
         row1.addView(pw)
         col.addView(row1, LinearLayout.LayoutParams(-1, -2))
         if (big) { tag = 2; col.addView(quick, LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(12) }) }
@@ -124,6 +131,10 @@ class RoomCard(private val kit: Kit, private val room: Room, dense: Boolean, pri
         ri.paint(if (active) kit.accent else kit.soft, if (active) kit.ink else kit.fg)
         pw.paint(if (active) Color.argb(20, 42, 34, 31) else kit.soft, fg)
         pw.visibility = if (sw.isEmpty()) View.GONE else View.VISIBLE
+        clean?.let { c ->
+            if (Vac.busy(c.entity)) rb.paint(Color.parseColor("#30D158"), Color.parseColor("#06210F"))
+            else rb.paint(if (active) Color.argb(20, 42, 34, 31) else kit.soft, fg)
+        }
         nm.setTextColor(fg); tmp.setTextColor(fg)
         meta.setTextColor(if (active) kit.inkSoft else kit.muted)
         meta.text = when {

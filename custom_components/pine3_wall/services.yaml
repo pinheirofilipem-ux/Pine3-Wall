@@ -80,3 +80,21 @@ screensaver:
       required: true
       selector:
         boolean:
+clean_room:
+  fields:
+    area_id:
+      required: true
+      selector:
+        area:
+    mode:
+      default: vacuum
+      selector:
+        select:
+          options:
+            - vacuum
+            - vac_and_mop
+          translation_key: clean_mode
+    entity_id:
+      selector:
+        entity:
+          domain: vacuum

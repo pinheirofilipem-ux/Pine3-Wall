@@ -536,6 +536,7 @@ class RoomPage(kit: Kit, private val room: Room, private val nav: Nav) : Page(ki
     private val meta = eyebrow(kit, "")
     private val status = kit.text("", kit.clamp(22f, kit.vw(2.3f), 30f), kit.fg, 300, display = true)
     private var filter: Set<String>? = null
+    private val cleanBar = if (Lay.edit == null) room.clean?.let { CleanBar(kit, room, it) { id -> nav.openDevice(id) } } else null
     override val view: View
     /** O que a página mostra: a grelha do layout ("room/<id>"); no modo de edição, a cópia de trabalho. */
     private val section = if (Lay.useLayout) Ha.home?.layout?.page("room/${room.id}")?.section("grid") else null
@@ -566,6 +567,7 @@ class RoomPage(kit: Kit, private val room: Room, private val nav: Nav) : Page(ki
             }
             w.addView(head)
             w.addView(HorizontalScrollView(kit.ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips) }, lp(kit, top = 18))
+            cleanBar?.let { w.addView(it, lp(kit, top = 16)) }
             val ctx = Ha.home?.let { CardContext(kit, it, nav, dense = false, room = room) }
             sorted.forEach { spec ->
                 val card = (if (ctx != null) ModuleRegistry.card(ctx, spec) else null) ?: return@forEach
@@ -602,6 +604,7 @@ class RoomPage(kit: Kit, private val room: Room, private val nav: Nav) : Page(ki
 
     override fun update() {
         tiles.forEach { it.second.update() }
+        cleanBar?.update()
         val (temp, hum) = Fmt.roomClimate(room)
         val sub = listOfNotNull(temp, hum).joinToString(" · ")
         meta.text = (Tr.pl(devs.size, "dispositivo", "dispositivos", "device", "devices") + if (sub.isNotEmpty()) " · $sub" else "").uppercase()

@@ -9,6 +9,7 @@
     "show_page": {"service": "mdi:book-open-page-variant-outline"},
     "show_camera": {"service": "mdi:cctv"},
     "notify": {"service": "mdi:message-text-outline"},
-    "screensaver": {"service": "mdi:movie-open-play-outline"}
+    "screensaver": {"service": "mdi:movie-open-play-outline"},
+    "clean_room": {"service": "mdi:robot-vacuum"}
   }
 }

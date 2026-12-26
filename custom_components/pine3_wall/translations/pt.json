@@ -125,6 +125,32 @@
           "description": "Ligar (on) ou desligar (off) o screensaver."
         }
       }
+    },
+    "clean_room": {
+      "name": "Limpar uma divisão",
+      "description": "Manda o robô aspirar, ou aspirar e lavar, uma divisão.",
+      "fields": {
+        "area_id": {
+          "name": "Divisão",
+          "description": "A área a limpar."
+        },
+        "mode": {
+          "name": "Modo",
+          "description": "Só aspirar, ou aspirar e lavar."
+        },
+        "entity_id": {
+          "name": "Aspirador",
+          "description": "O robô (nenhum: o que conhece a divisão)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "clean_mode": {
+      "options": {
+        "vacuum": "Aspirar",
+        "vac_and_mop": "Aspirar e lavar"
+      }
     }
   }
 }

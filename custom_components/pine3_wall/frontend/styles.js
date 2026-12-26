@@ -705,6 +705,17 @@ a.pill{color:inherit;text-decoration:none}
 @media (min-width:721px) and (max-height:760px){.clx-r{gap:7px}.clx-seg button{height:30px;line-height:30px;font-size:13px}.clx-pm button{height:32px}.tile.clx{gap:14px}}
 @media (max-width:720px){.tiles.clim{grid-template-columns:1fr}.tile.clx{grid-column:1/-1}}
 /* room view: a wide vacuum card with quick commands */
+/* cleaning a room: the robot's button on the room card and the bar in the room view */
+.rc .pw.rb{align-self:center;margin:0 8px 0 auto;width:46px;height:46px}.rc .pw.rb ha-icon{--mdc-icon-size:22px}
+.rc .pw.rb.busy{background:#30d158;color:#06210f}
+.as-list .rc .pw.rb{margin:0}
+.toast.say{width:max-content;bottom:calc(120px + var(--p3-fsab));text-align:center;max-width:calc(100vw - 80px)}
+.rclean{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:12px 14px;border-radius:26px}
+.rc-i{display:flex;align-items:center;gap:14px;flex:1 1 220px;min-width:0;cursor:pointer}
+.rc-i .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:#30d158;color:#06210f}.rc-i .ic ha-icon{--mdc-icon-size:22px}
+.rc-i b{display:block;font-family:var(--display);font-size:17px;font-weight:500}.rc-i small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.rc-b{display:flex;gap:10px}.rc-b .pill[disabled]{opacity:.5;pointer-events:none}
+@media (max-width:720px){.rc-b{flex:1 1 100%}.rc-b .pill{flex:1;justify-content:center;padding-left:10px;padding-right:10px}.rc .pw.rb{width:38px;height:38px;margin-right:6px}.rc .pw.rb ha-icon{--mdc-icon-size:20px}.rc .pw.rb+.pw{width:42px;height:42px}}
 .tile.vacw{flex-direction:row;align-items:stretch;gap:16px}
 .vw-l{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
 .tile.vacw .ic{background:#30d158;color:#06210f}.tile.vacw.err .ic{background:#ff9f0a;color:#2a1500}
