@@ -80,4 +80,11 @@ class ContractTest {
         val commands = Regex("\"([a-z_]+)\"").findAll(line).map { it.groupValues[1] }.toSet()
         assertEquals(commands, Compat.PANEL_COMMANDS)
     }
+
+    @Test fun snowFallsAndComesBackToTheTop() {
+        assertTrue(Themes.get("natal").snow)
+        val s = Snowfall(1280f, 800f, kotlin.random.Random(1))
+        repeat(3000) { s.step(0.033f) }
+        assertTrue(s.flakes.size in 50..110 && s.flakes.all { it.y in -12f..812f && it.x in 0f..1280f })
+    }
 }

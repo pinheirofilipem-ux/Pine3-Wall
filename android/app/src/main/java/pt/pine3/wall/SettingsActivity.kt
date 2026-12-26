@@ -39,12 +39,14 @@ import org.json.JSONObject
 /** Miniatura de um tema (o mesmo fundo do painel, num quadrado arredondado). */
 private class Swatch(val kit: Kit, theme: Theme, val selected: Boolean) : View(kit.ctx) {
     private val bg = ThemeBackground(theme)
+    private val snow = if (theme.snow) Snowfall(64f, 64f, kotlin.random.Random(4), 9) else null
+    private val flakes = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = kit.dp(3).toFloat(); color = kit.accent }
     override fun onDraw(c: Canvas) {
         val r = RectF(0f, 0f, width.toFloat(), height.toFloat())
         clip.reset(); clip.addRoundRect(r, kit.dp(14).toFloat(), kit.dp(14).toFloat(), Path.Direction.CW)
-        val save = c.save(); c.clipPath(clip); bg.setBounds(0, 0, width, height); bg.draw(c); c.restoreToCount(save)
+        val save = c.save(); c.clipPath(clip); bg.setBounds(0, 0, width, height); bg.draw(c); snow?.draw(c, flakes, width / 64f); c.restoreToCount(save)
         if (selected) { r.inset(stroke.strokeWidth / 2, stroke.strokeWidth / 2); c.drawRoundRect(r, kit.dp(13).toFloat(), kit.dp(13).toFloat(), stroke) }
     }
 }
@@ -187,6 +189,7 @@ class SettingsActivity : Activity() {
         Elastic.on = draft.optBoolean("animations", true)
 
         root = FrameLayout(this).apply { clipChildren = false; background = ThemeBackground(theme) }
+        if (theme.snow) root.addView(SnowView(this), FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; orientation = LinearLayout.VERTICAL; setPadding(kit.dp(40), kit.dp(24), kit.dp(40), kit.dp(20)) }
 
         // cabeçalho
@@ -706,6 +709,7 @@ class SettingsActivity : Activity() {
     // ---------------------------------------------------------------- Aparência
 
     private val AMBIENT = Themes.all.filter { it.group == "ambient" }.map { it.key }.toSet()
+    private val FESTIVE = Themes.all.filter { it.group == "festive" }.map { it.key }.toSet()
     private val VIVID = Themes.all.filter { it.group == "vivid" }.map { it.key }.toSet()
 
     private fun swatchRow(p: LinearLayout, colors: List<String>, cur: String, key: String) {
@@ -757,13 +761,14 @@ class SettingsActivity : Activity() {
             listOf("fixed" to Tr.t("Fixo"), "auto" to Tr.t("Automático")), if (auto) "auto" else "fixed") { setD("appearance", it); redraw() }
         val all = Themes.all.map { it.key }
         val light = Themes.all.filter { it.light }.map { it.key }.toSet()
-        val dark = all.filter { it !in light && it !in VIVID && it !in AMBIENT }
+        val dark = all.filter { it !in light && it !in VIVID && it !in AMBIENT && it !in FESTIVE }; val fest = all.filter { it in FESTIVE }
         val amb = all.filter { it in AMBIENT }; val viv = all.filter { it in VIVID }; val lig = all.filter { it in light }
         if (auto) {
-            themeGrid(f, Tr.t("De dia"), lig + viv + amb + dark, draft.optString("theme_day", "linho"), "theme_day")
-            themeGrid(f, Tr.t("À noite"), amb + dark + viv + lig, draft.optString("theme_night", "ameixa"), "theme_night")
+            themeGrid(f, Tr.t("De dia"), lig + viv + amb + dark + fest, draft.optString("theme_day", "linho"), "theme_day")
+            themeGrid(f, Tr.t("À noite"), amb + dark + viv + lig + fest, draft.optString("theme_night", "ameixa"), "theme_night")
         } else {
             val cur = draft.optString("theme", "ameixa")
+            themeGrid(f, Tr.t("Festivos"), fest, cur, "theme")
             themeGrid(f, Tr.t("Ambiente"), amb, cur, "theme"); themeGrid(f, Tr.t("Vivos"), viv, cur, "theme")
             themeGrid(f, Tr.t("Escuros"), dark, cur, "theme"); themeGrid(f, Tr.t("Claros"), lig, cur, "theme")
         }

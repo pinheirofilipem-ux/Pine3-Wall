@@ -55,9 +55,11 @@ def gen_js(tokens: dict) -> str:
     out.append("export const THEMES = {")
     out += [f'  {t["key"]}: "{theme_css(t)}",' for t in themes]
     out.append("};")
-    for name, group in (("LIGHT_THEMES", "light"), ("AMBIENT_THEMES", "ambient"), ("VIVID_THEMES", "vivid")):
+    for name, group in (("LIGHT_THEMES", "light"), ("AMBIENT_THEMES", "ambient"), ("VIVID_THEMES", "vivid"), ("FESTIVE_THEMES", "festive")):
         keys = ", ".join(f'"{t["key"]}"' for t in themes if t["group"] == group)
         out.append(f"export const {name} = new Set([{keys}]);")
+    snow = ", ".join(f'"{t["key"]}"' for t in themes if t.get("snow"))
+    out.append(f"export const SNOW_THEMES = new Set([{snow}]);")
     names = ", ".join(f'{t["key"]}: "{t["name"]}"' for t in themes)
     out.append(f"export const THEME_NAMES = {{ {names} }};")
     out.append("export const CARD_COLORS = [" + ", ".join(f'"{c}"' for c in tokens["card_colors"]) + "];")
@@ -88,7 +90,7 @@ def gen_kt(tokens: dict) -> str:
         light = "true" if t["group"] == "light" else "false"
         out.append(
             f'    Theme("{t["key"]}", "{t["name"]}", {light}, listOf({glows}), '
-            f"LinearBg({_kt_float(t['base']['angle'])}, intArrayOf({cols}), floatArrayOf({pos})), \"{t['group']}\"),"
+            f"LinearBg({_kt_float(t['base']['angle'])}, intArrayOf({cols}), floatArrayOf({pos})), \"{t['group']}\"{', true' if t.get('snow') else ''}),"
         )
     out.append(")")
     out.append("")

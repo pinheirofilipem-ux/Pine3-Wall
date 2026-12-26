@@ -28,6 +28,7 @@ internal val THEME_TOKENS: List<Theme> = listOf(
     Theme("menta", "Menta", true, listOf(Glow(0.9f, 0.7f, 0.9f, 0.0f, 0xFFF6FFFB.toInt(), 0.6f), Glow(0.8f, 0.7f, 0.0f, 1.0f, 0xFFC6E5D8.toInt(), 0.6f)), LinearBg(170.0f, intArrayOf(0xFFE9F5F0.toInt(), 0xFFD9EBE3.toInt()), floatArrayOf(0.0f, 1.0f)), "light"),
     Theme("lavanda", "Lavanda", true, listOf(Glow(0.9f, 0.7f, 0.2f, 0.0f, 0xFFFBF8FF.toInt(), 0.6f), Glow(0.8f, 0.7f, 1.0f, 1.0f, 0xFFD6CDEE.toInt(), 0.6f)), LinearBg(160.0f, intArrayOf(0xFFF0ECF8.toInt(), 0xFFE2DCF0.toInt()), floatArrayOf(0.0f, 1.0f)), "light"),
     Theme("ceu", "Céu", true, listOf(Glow(0.9f, 0.7f, 0.8f, 0.0f, 0xFFFFFFFF.toInt(), 0.6f), Glow(0.8f, 0.7f, 0.0f, 1.0f, 0xFFBCD8F0.toInt(), 0.6f)), LinearBg(170.0f, intArrayOf(0xFFE7F1FA.toInt(), 0xFFD4E5F4.toInt()), floatArrayOf(0.0f, 1.0f)), "light"),
+    Theme("natal", "Natal", false, listOf(Glow(0.5f, 0.4f, 0.5f, 0.0f, 0x47E8B04A.toInt(), 0.6f), Glow(0.95f, 0.9f, 1.0f, 0.05f, 0xFFA81F2D.toInt(), 0.62f), Glow(0.9f, 0.85f, 0.0f, 1.0f, 0xFF8A1826.toInt(), 0.6f), Glow(0.8f, 0.7f, 0.15f, 0.1f, 0xFF1F5A3C.toInt(), 0.6f)), LinearBg(160.0f, intArrayOf(0xFF123D2A.toInt(), 0xFF071A13.toInt()), floatArrayOf(0.0f, 1.0f)), "festive", true),
 )
 
 internal val CARD_COLORS: List<String> = listOf("#f5efe1", "#efe3c8", "#e6dcc2", "#d6e2e8", "#c3d3da", "#d9d3e3", "#e6d3d6", "#cfe0cc", "#bccfc3", "#cbb9a8", "#bcc6d3", "#d8ccb4", "#cdc6d8", "#b9d3cd")
