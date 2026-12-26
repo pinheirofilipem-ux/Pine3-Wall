@@ -2060,11 +2060,51 @@ class Pine3WallPanel extends HTMLElement {
     return [["vacuum", "mdi:robot-vacuum", t("Aspirar")], ["vac_and_mop", "mdi:water-outline", t("Aspirar + lavar")]].filter(([m]) => room.clean.modes.includes(m));
   }
   /** Sends the robot to a room; the integration sets the mode first and only then starts it. */
-  async _cleanRoom(room, mode) {
-    this._say(`${this._cleanModes(room).find(([m]) => m === mode)[2]} · ${this._roomName(room)}`);
+  _cleanRoom(room, mode) { return this._cleanRooms([room], mode); }
+  async _cleanRooms(rooms, mode) {
+    this._say(`${this._cleanModes(rooms[0]).find(([m]) => m === mode)[2]} · ${rooms.map((r) => this._roomName(r)).join(", ")}`);
     // over the websocket, so that Home Assistant's own error pop-up doesn't repeat ours
-    try { await this._hass.callWS({ type: "call_service", domain: "pine3_wall", service: "clean_room", service_data: { area_id: room.id, mode } }); }
+    try { await this._hass.callWS({ type: "call_service", domain: "pine3_wall", service: "clean_room", service_data: { area_id: rooms.map((r) => r.id), mode } }); }
     catch (e) { this._say(t("O robô não arrancou: {e}", { e: e?.message || "?" }), 5000); }
+  }
+  /** Several rooms in one cleaning: pick them and the mode, and start. */
+  _cleanSheet() {
+    const p = this._cleanPick, rooms = this._rooms().filter((r) => r.clean);
+    p.ids = p.ids.filter((id) => rooms.some((r) => r.id === id));
+    const picked = rooms.filter((r) => p.ids.includes(r.id)), pool = picked.length ? picked : rooms;
+    const robots = [...new Set(pool.map((r) => r.clean.entity))], busy = robots.some((v) => this._s(v)?.state === "cleaning");
+    const modes = ["vacuum", "vac_and_mop"].filter((m) => pool.every((r) => r.clean.modes.includes(m)));
+    if (!modes.includes(p.mode)) p.mode = "vacuum";
+    const all = picked.length === rooms.length;
+    const state = robots.map((v) => { const l = this._s(v) ? this._vacBattery(v) : null; return `${this._s(v) ? this._fmtState(this._vacMember(v, "sensor", "status") || v) : t("Indisponível")}${l != null && Number.isFinite(l) ? ` · ${Math.round(l)}%` : ""}`; }).join(" / ");
+    return `<div class="ov ${this._ovEnter("_clean")}" data-close><div class="sheet wide cln" role="dialog" aria-label="${t("Limpar divisões")}" style="--acc:#30d158">
+      <div class="hd"><div class="ic"><ha-icon icon="mdi:robot-vacuum"></ha-icon></div><div style="flex:1;min-width:0"><div class="nm">${t("Limpar divisões")}</div><div class="st">${esc(state)}</div></div>
+        <button class="sh-x" data-closex title="${t("Fechar")}" aria-label="${t("Fechar")}"><ha-icon icon="mdi:close"></ha-icon></button></div>
+      <div class="cln-h"><span>${t("Divisões")}</span><button data-cpall>${all ? t("Limpar seleção") : t("Selecionar todas")}</button></div>
+      <div class="cln-r">${rooms.map((r) => { const on = p.ids.includes(r.id); return `<button class="${on ? "on" : ""}" data-cproom="${esc(r.id)}" aria-pressed="${on}"><ha-icon icon="${r.icon || "mdi:home-outline"}"></ha-icon><span>${esc(this._roomName(r))}</span><ha-icon class="ck" icon="mdi:${on ? "check-circle" : "circle-outline"}"></ha-icon></button>`; }).join("")}</div>
+      <div class="cln-h"><span>${t("Tipo de limpeza")}</span></div>
+      <div class="cln-m">${this._cleanModes({ clean: { modes } }).map(([m, icon, label]) => `<button class="pill ${m === p.mode ? "act" : ""}" data-cpmode="${m}" aria-pressed="${m === p.mode}"><ha-icon icon="${icon}"></ha-icon>${label}</button>`).join("")}</div>
+      <div class="cln-go">${busy ? `<button class="pill solid" data-cpact="pause"><ha-icon icon="mdi:pause"></ha-icon>${t("Pausar")}</button><button class="pill" data-cpact="return_to_base"><ha-icon icon="mdi:home-import-outline"></ha-icon>${t("Base")}</button>`
+        : `<button class="pill solid" data-cpgo ${picked.length ? "" : "disabled"}>${picked.length ? tp(picked.length, "Limpar {n} divisão", "Limpar {n} divisões") : t("Escolhe as divisões")}</button>`}</div>
+    </div></div>`;
+  }
+  _bindCleanSheet(on) {
+    const p = this._cleanPick, rooms = this._rooms().filter((r) => r.clean);
+    on("[data-cproom]", (el) => { const id = el.dataset.cproom; p.ids = p.ids.includes(id) ? p.ids.filter((x) => x !== id) : [...p.ids, id]; this._render(); });
+    on("[data-cpall]", () => { p.ids = p.ids.length === rooms.length ? [] : rooms.map((r) => r.id); this._render(); });
+    on("[data-cpmode]", (el) => { p.mode = el.dataset.cpmode; this._render(); });
+    on("[data-cpact]", (el) => {
+      const pool = p.ids.length ? rooms.filter((r) => p.ids.includes(r.id)) : rooms;
+      const ids = [...new Set(pool.map((r) => r.clean.entity))].filter((v) => this._s(v)?.state === "cleaning");
+      if (ids.length) this._call("vacuum", el.dataset.cpact, { entity_id: ids });
+    });
+    on("[data-cpgo]", () => {
+      const picked = rooms.filter((r) => p.ids.includes(r.id));
+      if (!picked.length) return;
+      this._modal = null;
+      this._render();
+      this._cleanRooms(picked, p.mode);
+    });
   }
   /** A short message above the dock, outside the redrawn part. */
   _say(text, ms = 2500) {
@@ -2218,7 +2258,7 @@ class Pine3WallPanel extends HTMLElement {
 
   _roomsView(rooms) {
     return `<div class="hero"><div><div class="eyebrow">${tp(rooms.length, "{n} divisão", "{n} divisões")}</div><div class="t" style="margin-top:8px">${t("Divisões")}</div>${this._hint()}</div>
-      <div class="right">${this._editBtn()}${this._gear()}</div></div>
+      <div class="right">${!this._edit && rooms.some((r) => r.clean) ? `<button class="pill" data-cleanpick><ha-icon icon="mdi:robot-vacuum"></ha-icon>${t("Limpar")}</button>` : ""}${this._editBtn()}${this._gear()}</div></div>
       <div class="grid" data-sortable="rooms">${rooms.map((r) => this._roomCard(r)).join("")}${this._restoreCard(this._hiddenRooms.length)}</div>`;
   }
 
@@ -2692,6 +2732,7 @@ class Pine3WallPanel extends HTMLElement {
 
   _modalView() {
     if (this._modal === "_wx") return this._forecastSheet();
+    if (this._modal === "_clean") return this._cleanSheet();
     const id = this._modal, s = id && this._s(id);
     if (!s) return "";
     const d = dom(id), a = s.attributes, on = this._isOn(id);
@@ -2850,6 +2891,7 @@ class Pine3WallPanel extends HTMLElement {
         if (onNow.length) this._call("homeassistant", "turn_off", { entity_id: onNow });
         else this._call("homeassistant", "turn_on", { entity_id: pool });
       });
+      on("[data-cleanpick]", () => { this._cleanPick = { ids: [], mode: "vacuum" }; this._modal = "_clean"; this._modalAt = Date.now(); this._render(); });
       on("[data-rclean]", (el, ev) => { ev.stopPropagation(); const r = this._rooms().find((x) => x.id === el.dataset.rclean); if (r?.clean) this._cleanMenu(el, r); });
       on("[data-rcact]", (el) => {
         const r = this._rooms().find((x) => x.id === this._room), act = el.dataset.rcact;
@@ -2933,6 +2975,7 @@ class Pine3WallPanel extends HTMLElement {
     if (!ov) return;
     ov.addEventListener("click", (ev) => { if (ev.target === ov && !this._ghost(ov)) { this._modal = null; this._render(); } });
     on("[data-closex]", () => { this._modal = null; this._render(); });
+    if (this._modal === "_clean") return this._bindCleanSheet(on);
     const id = this._modal;
     on("[data-toggle]", () => (dom(id) === "media_player" ? this._call("media_player", this._isOn(id) ? "turn_off" : "turn_on", { entity_id: id }) : this._tap(id)));
     on("[data-src]", (el) => this._call("media_player", "select_source", { entity_id: id, source: el.dataset.src }));

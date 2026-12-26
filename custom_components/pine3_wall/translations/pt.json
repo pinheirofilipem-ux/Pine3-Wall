@@ -127,12 +127,12 @@
       }
     },
     "clean_room": {
-      "name": "Limpar uma divisão",
-      "description": "Manda o robô aspirar, ou aspirar e lavar, uma divisão.",
+      "name": "Limpar divisões",
+      "description": "Manda o robô aspirar, ou aspirar e lavar, uma ou mais divisões na mesma limpeza.",
       "fields": {
         "area_id": {
           "name": "Divisão",
-          "description": "A área a limpar."
+          "description": "As áreas a limpar."
         },
         "mode": {
           "name": "Modo",

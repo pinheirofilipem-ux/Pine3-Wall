@@ -1,6 +1,6 @@
 """Services to drive the wall tablets from automations: pine3_wall.wake, show_page, show_camera, notify, screensaver.
 
-And pine3_wall.clean_room, which sends the robot vacuum to one room (cleaning.py).
+And pine3_wall.clean_room, which sends the robot vacuum to one or more rooms (cleaning.py).
 
 Target one or more tablet devices (or none: every connected tablet). A tablet that is offline is skipped; the
 call fails only when no target tablet is connected.
@@ -32,7 +32,7 @@ SCHEMAS: dict[str, vol.Schema] = {
 }
 
 CLEAN_ROOM = "clean_room"
-CLEAN_SCHEMA = vol.Schema({vol.Required("area_id"): str, vol.Optional("mode", default=VACUUM): vol.In(MODES), vol.Optional("entity_id"): cv.entity_domain("vacuum")})
+CLEAN_SCHEMA = vol.Schema({vol.Required("area_id"): vol.All(cv.ensure_list, [str], vol.Length(min=1)), vol.Optional("mode", default=VACUUM): vol.In(MODES), vol.Optional("entity_id"): cv.entity_domain("vacuum")})
 
 
 def _targets(panels: Panels, call: ServiceCall) -> list[str]:

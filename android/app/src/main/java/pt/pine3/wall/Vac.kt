@@ -87,11 +87,14 @@ object Vac {
     val MODES = listOf(Triple("vacuum", "Aspirar", "mdi:robot-vacuum"), Triple("vac_and_mop", "Aspirar + lavar", "mdi:water-outline"))
 
     /** Manda o robô limpar uma divisão; a integração escolhe primeiro o modo e só depois o arranca. */
-    fun cleanRoom(ctx: android.content.Context, room: Room, mode: String) {
+    fun cleanRoom(ctx: android.content.Context, room: Room, mode: String) = cleanRooms(ctx, listOf(room), mode)
+
+    /** Várias divisões na mesma limpeza. */
+    fun cleanRooms(ctx: android.content.Context, rooms: List<Room>, mode: String) {
         val label = Tr.t(MODES.first { it.first == mode }.second)
         fun toast(s: String) = android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_LONG).show()
-        toast("$label · ${room.name}")
-        Ha.action("pine3_wall", "clean_room", JSONObject().put("area_id", room.id).put("mode", mode)) { err ->
+        toast("$label · " + rooms.joinToString { it.name })
+        Ha.action("pine3_wall", "clean_room", JSONObject().put("area_id", org.json.JSONArray(rooms.map { it.id })).put("mode", mode)) { err ->
             if (err != null) toast(Tr.s("O robô não arrancou: ", "The robot didn't start: ") + err)
         }
     }
@@ -258,5 +261,126 @@ class CleanBar(private val kit: Kit, private val room: Room, private val clean: 
             b("Pausar", "mdi:pause", true) { Ha.call("vacuum", "pause", listOf(clean.entity)) }
             b("Base", "mdi:home-import-outline", false) { Ha.call("vacuum", "return_to_base", listOf(clean.entity)) }
         } else Vac.MODES.filter { it.first in clean.modes }.forEach { (mode, label, icon) -> b(label, icon, false) { Vac.cleanRoom(kit.ctx, room, mode) } }
+    }
+}
+
+/** Janela "Limpar divisões" (ecrã Divisões): escolhe várias divisões e o tipo de limpeza, e o robô limpa-as de seguida. */
+class CleanPicker(private val act: android.app.Activity, private val kit: Kit) {
+    private val dialog = PokeDialog(act)
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private val muted = Color.argb(166, 255, 255, 255)
+    private val picked = LinkedHashSet<String>()
+    private var mode = "vacuum"
+    private var rooms: List<Room> = emptyList()
+    private val body = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+    private val foot = LinearLayout(act)
+    private val status = kit.text("", 14f, muted)
+    private var lastSig = ""
+    private val redraw = Runnable { if (dialog.isShowing) render() }
+    private val listener = object : Ha.Listener {
+        override fun onStates(changed: Set<String>) { h.removeCallbacks(redraw); h.postDelayed(redraw, 300) }
+        override fun onHome() { h.removeCallbacks(redraw); h.postDelayed(redraw, 300) }
+    }
+
+    private fun lp(top: Int) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = kit.dp(top) }
+    private fun pool() = rooms.filter { it.id in picked }.ifEmpty { rooms }
+    private fun robots() = pool().mapNotNull { it.clean?.entity }.distinct()
+
+    private fun render() {
+        val home = Ha.home ?: return
+        rooms = Lay.rooms(home).filter { it.clean != null }
+        picked.retainAll(rooms.map { it.id }.toSet())
+        val modes = Vac.MODES.filter { m -> pool().all { m.first in it.clean!!.modes } }
+        if (modes.none { it.first == mode }) mode = "vacuum"
+        val robots = robots()
+        val busy = robots.any { Vac.busy(it) }
+        val devs = home.rooms.flatMap { it.devices }
+        status.text = robots.joinToString(" / ") { v ->
+            val dev = devs.firstOrNull { it.id == v }
+            listOfNotNull(Fmt.sub(Vac.member(dev, "sensor", "status") ?: v).substringBefore(" · "), Vac.battery(v, dev)?.let { "$it%" }).joinToString(" · ")
+        }
+        // só se refaz quando algo muda: os estados da casa chegam a toda a hora
+        val sig = rooms.joinToString { it.id + it.name } + picked + mode + modes.size + busy
+        if (sig == lastSig) return
+        lastSig = sig
+
+        body.removeAllViews()
+        val all = picked.size == rooms.size
+        body.addView(LinearLayout(act).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(kit.text(Tr.t("Divisões"), 14f, muted, 600), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(kit.text(Tr.t(if (all) "Limpar seleção" else "Selecionar todas"), 15f, Color.WHITE, 600).apply {
+                setPadding(kit.dp(10), kit.dp(10), kit.dp(4), kit.dp(10)); isClickable = true
+                setOnClickListener { if (all) picked.clear() else picked += rooms.map { it.id }; render() }
+            })
+        })
+        val g = Grid(act, kit.dp(150), kit.dp(54), kit.dp(10))
+        rooms.forEach { r ->
+            val on = r.id in picked
+            val fg = if (on) kit.ink else Color.WHITE
+            g.addView(LinearLayout(act).apply {
+                gravity = Gravity.CENTER_VERTICAL; isClickable = true; isSelected = on; contentDescription = r.name
+                background = kit.ripple(kit.rounded(if (on) kit.cream else Color.argb(24, 255, 255, 255), 18)); setPadding(kit.dp(14), kit.dp(8), kit.dp(14), kit.dp(8))
+                addView(kit.icon(r.icon, fg, 22), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { marginEnd = kit.dp(10) })
+                addView(kit.text(r.name, 16f, fg, 500).apply { setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(kit.icon(if (on) "mdi:check-circle" else "mdi:circle-outline", if (on) fg else muted, 22), LinearLayout.LayoutParams(kit.dp(22), kit.dp(22)).apply { marginStart = kit.dp(8) })
+                setOnClickListener { if (!picked.remove(r.id)) picked += r.id; render() }
+            })
+        }
+        body.addView(g, lp(4))
+        body.addView(kit.text(Tr.t("Tipo de limpeza"), 14f, muted, 600), lp(20))
+        val row = LinearLayout(act)
+        modes.forEach { (m, label, icon) -> button(row, Tr.t(label), icon, m == mode) { mode = m; render() } }
+        body.addView(row, lp(10))
+
+        foot.removeAllViews()
+        if (busy) {
+            button(foot, Tr.t("Pausar"), "mdi:pause", true) { Ha.call("vacuum", "pause", robots().filter { Vac.busy(it) }) }
+            button(foot, Tr.t("Base"), "mdi:home-import-outline", false) { Ha.call("vacuum", "return_to_base", robots().filter { Vac.busy(it) }) }
+        } else {
+            button(foot, if (picked.isEmpty()) Tr.t("Escolhe as divisões") else Tr.t("Limpar") + " " + Tr.pl(picked.size, "divisão", "divisões", "room", "rooms"), "mdi:robot-vacuum", true) {
+                val chosen = rooms.filter { it.id in picked }
+                if (chosen.isNotEmpty()) { dialog.dismiss(); Vac.cleanRooms(act, chosen, mode) }
+            }
+            foot.getChildAt(0).alpha = if (picked.isEmpty()) 0.5f else 1f
+        }
+    }
+
+    private fun button(row: LinearLayout, label: String, icon: String, filled: Boolean, f: () -> Unit) {
+        val v = kit.pill(label, icon, filled, f).apply { gravity = Gravity.CENTER }
+        row.addView(v, LinearLayout.LayoutParams(0, -2, 1f).apply { if (row.childCount > 0) marginStart = kit.dp(10) })
+    }
+
+    fun show() {
+        render()
+        // a lista desliza se não couber; o cabeçalho e o botão de começar ficam sempre à vista
+        val scroll = object : android.widget.ScrollView(act) {
+            override fun onMeasure(w: Int, hs: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(kit.dp(kit.clamp(160f, kit.hdp - 230f, 560f)), MeasureSpec.AT_MOST))
+        }.apply { isVerticalScrollBarEnabled = false; addView(body) }
+        val card = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL; background = kit.sheetBg(32); setPadding(kit.dp(22), kit.dp(20), kit.dp(22), kit.dp(22)); isClickable = true
+            addView(LinearLayout(act).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(FrameLayout(act).apply {
+                    background = kit.circle(Color.parseColor("#30D158"))
+                    addView(kit.icon("mdi:robot-vacuum", Color.parseColor("#06210F"), 24), FrameLayout.LayoutParams(kit.dp(24), kit.dp(24), Gravity.CENTER))
+                }, LinearLayout.LayoutParams(kit.dp(46), kit.dp(46)).apply { marginEnd = kit.dp(14) })
+                addView(LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; addView(kit.text(Tr.t("Limpar divisões"), 22f, Color.WHITE, 400, display = true)); addView(status) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(kit.roundButton("mdi:close", 42, Color.argb(30, 255, 255, 255), Color.WHITE) { dialog.dismiss() })
+            })
+            addView(scroll, lp(14))
+            addView(foot, lp(20))
+        }
+        val root = FrameLayout(act).apply {
+            setBackgroundColor(Color.argb(160, 10, 4, 12)); isClickable = true; setOnClickListener { dialog.dismiss() }
+            addView(card, FrameLayout.LayoutParams(kit.dp(kit.clamp(320f, kit.wdp - 32f, 600f)), -2, Gravity.CENTER))
+        }
+        dialog.setContentView(root)
+        dialog.window?.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+        Ha.listeners += listener
+        dialog.setOnDismissListener { Ha.listeners -= listener; h.removeCallbacksAndMessages(null) }
+        immersive(dialog)
+        dialog.show()
+        Elastic.pop(card, 0, 0.92f)
     }
 }
