@@ -125,6 +125,32 @@
           "description": "Start (on) or stop (off) the screensaver."
         }
       }
+    },
+    "clean_room": {
+      "name": "Clean a room",
+      "description": "Sends the robot to vacuum, or vacuum and mop, one room.",
+      "fields": {
+        "area_id": {
+          "name": "Room",
+          "description": "The area to clean."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Only vacuum, or vacuum and mop."
+        },
+        "entity_id": {
+          "name": "Vacuum",
+          "description": "The robot (none: the one that knows the room)."
+        }
+      }
+    }
+  },
+  "selector": {
+    "clean_mode": {
+      "options": {
+        "vacuum": "Vacuum",
+        "vac_and_mop": "Vacuum and mop"
+      }
     }
   }
 }

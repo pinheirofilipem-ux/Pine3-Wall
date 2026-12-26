@@ -165,7 +165,7 @@ class Pine3WallPanel extends HTMLElement {
     if (!this._model) { this._watch = null; return; } // local discovery reads registries too: always redraw
     const w = new Set();
     const add = (ids) => (ids || []).forEach((i) => w.add(i));
-    for (const r of rooms) { add(r.ents); add(r.temperature); add(r.humidity); }
+    for (const r of rooms) { add(r.ents); add(r.temperature); add(r.humidity); if (r.clean) w.add(r.clean.entity); }
     for (const m of Object.values(this._meta || {})) { add(m.extras); add(m.members); }
     add(this._model.persons); add(this._model.scenes); add(this._model.scripts);
     if (this._cfg().appearance === "auto") w.add("sun.sun"); // day / night theme
@@ -2047,11 +2047,50 @@ class Pine3WallPanel extends HTMLElement {
     return `<div class="rc ${active ? "on" : "glass"} ${big ? "big" : ""}" data-room="${esc(r.id)}" data-key="${esc(r.id)}">
       ${this._editChrome("room", r.id)}
       <div class="row1"><div class="ri"><ha-icon icon="${r.icon || "mdi:home-outline"}"></ha-icon></div>
+        ${r.clean && !this._edit ? `<div class="pw rb ${this._s(r.clean.entity)?.state === "cleaning" ? "busy" : ""}" data-rclean="${esc(r.id)}" title="${t("Limpar esta divisão")}"><ha-icon icon="mdi:robot-vacuum"></ha-icon></div>` : ""}
         ${sw.length ? `<div class="pw" data-roomlights="${esc(r.id)}" title="${active ? t("Apagar luzes") : t("Ligar luzes")}"><ha-icon icon="mdi:power"></ha-icon></div>` : ""}</div>
       ${quick}
       <div class="foot"><div class="nm">${esc(this._roomName(r))}</div><div class="meta">${meta}</div>
         <div class="dots">${sw.slice(0, 8).map((i) => `<i class="${this._isOn(i) ? "on" : ""}"></i>`).join("")}${c.temp ? `<span class="tmp">${c.temp.replace(/[,.]\d/, "").replace("°C", "°")}</span>` : ""}</div></div>
     </div>`;
+  }
+
+  // ---------- cleaning a room (the integration says which robot knows it and its modes) ----------
+  _cleanModes(room) {
+    return [["vacuum", "mdi:robot-vacuum", t("Aspirar")], ["vac_and_mop", "mdi:water-outline", t("Aspirar + lavar")]].filter(([m]) => room.clean.modes.includes(m));
+  }
+  /** Sends the robot to a room; the integration sets the mode first and only then starts it. */
+  async _cleanRoom(room, mode) {
+    this._say(`${this._cleanModes(room).find(([m]) => m === mode)[2]} · ${this._roomName(room)}`);
+    // over the websocket, so that Home Assistant's own error pop-up doesn't repeat ours
+    try { await this._hass.callWS({ type: "call_service", domain: "pine3_wall", service: "clean_room", service_data: { area_id: room.id, mode } }); }
+    catch (e) { this._say(t("O robô não arrancou: {e}", { e: e?.message || "?" }), 5000); }
+  }
+  /** A short message above the dock, outside the redrawn part. */
+  _say(text, ms = 2500) {
+    this._sayEl?.remove();
+    const el = this._sayEl = document.createElement("div");
+    el.className = "toast say";
+    el.setAttribute("role", "status");
+    el.textContent = text;
+    this.shadowRoot.appendChild(el);
+    setTimeout(() => el.remove(), ms);
+  }
+  _cleanMenu(el, room) {
+    const v = room.clean.entity;
+    this._popMenu(el, t("Limpar esta divisão"), this._s(v)?.state === "cleaning"
+      ? [["mdi:pause", t("Pausar"), () => this._call("vacuum", "pause", { entity_id: v })], ["mdi:home-import-outline", t("Base"), () => this._call("vacuum", "return_to_base", { entity_id: v })]]
+      : this._cleanModes(room).map(([m, icon, label]) => [icon, label, () => this._cleanRoom(room, m)]));
+  }
+  /** Room view: the robot's state and one tap for each mode. */
+  _cleanBar(room) {
+    if (!room.clean || this._edit) return "";
+    const v = room.clean.entity, s = this._s(v), na = !s || s.state === "unavailable", level = s ? this._vacBattery(v) : null;
+    const b = (act, icon, label, main) => `<button class="pill ${main ? "solid" : ""}" data-rcact="${act}" ${na ? "disabled" : ""}><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
+    const state = na ? t("Indisponível") : this._fmtState(this._vacMember(v, "sensor", "status") || v);
+    return `<div class="rclean glass"><div class="rc-i" data-open="${esc(v)}"><div class="ic"><ha-icon icon="mdi:robot-vacuum"></ha-icon></div>
+        <div><b>${t("Limpar esta divisão")}</b><small>${esc(state)}${level != null && Number.isFinite(level) ? ` · ${Math.round(level)}%` : ""}</small></div></div>
+      <div class="rc-b">${s?.state === "cleaning" ? b("pause", "mdi:pause", t("Pausar"), true) + b("return_to_base", "mdi:home-import-outline", t("Base")) : this._cleanModes(room).map(([m, icon, label]) => b(m, icon, label)).join("")}</div></div>`;
   }
 
   _restoreCard(n) {
@@ -2393,7 +2432,7 @@ class Pine3WallPanel extends HTMLElement {
     const meta = [level != null ? `<span><ha-icon icon="mdi:battery${level >= 95 ? "" : "-" + Math.max(10, Math.round(level / 10) * 10)}"></ha-icon>${level}%</span>` : "",
       on ? [area, time].filter(Boolean).map((e) => `<span>${esc(this._sensorVal(e))}</span>`).join("") : fanTxt ? `<span><ha-icon icon="mdi:fan"></ha-icon>${esc(fanTxt)}</span>` : "",
       lastTxt ? `<span><ha-icon icon="mdi:clock-outline"></ha-icon>${esc(t("Última: {t}", { t: lastTxt }))}</span>` : ""].join("");
-    const seg = this._vacSegment(id, room);
+    const seg = room?.clean ? null : this._vacSegment(id, room); // the room's cleaning bar already has the modes
     const q = (act, icon, label, main) => `<button class="vq ${main ? "main" : ""}" data-vq="${act}" data-vid="${esc(id)}" ${seg != null && act === "room" ? `data-seg="${seg}"` : ""}><ha-icon icon="mdi:${icon}"></ha-icon><span>${label}</span></button>`;
     const third = seg != null ? q("room", "broom", t("Esta divisão")) : fans.length > 1 ? q("fan", "fan", t("Potência")) : "";
     const btns = [s.state === "cleaning" ? q("pause", "pause", t("Pausar"), true) : q("start", "play", s.state === "paused" || (errOn && s.state !== "docked") ? t("Retomar") : t("Iniciar"), true),
@@ -2533,6 +2572,7 @@ class Pine3WallPanel extends HTMLElement {
         <div class="right">${lights.length && !this._edit ? `<button class="pill" data-rlights="on"><ha-icon icon="mdi:lightbulb-outline"></ha-icon>${t("Acender")}</button><button class="pill solid" data-rlights="off"><ha-icon icon="mdi:power"></ha-icon>${t("Apagar")}</button>` : ""}${this._editBtn()}${this._gear()}</div>
       </div>
       ${chips ? `<div class="rchips">${chips}</div>` : ""}
+      ${this._cleanBar(room)}
       <div class="tiles rgrid" data-sortable="dev:${esc(room.id)}">${shown.map((i) => (dom(i) === "climate" && this._s(i) ? this._climateCard(i, room) : dom(i) === "vacuum" && this._s(i) ? this._vacCard(i, room) : dom(i) === "camera" && this._s(i) ? this._camTile(i) : this._tile(i))).join("")}</div>
       ${hiddenHere ? `<div class="tiles" style="margin-top:18px"><div class="tile add" data-edrestore="devices"><ha-icon icon="mdi:plus"></ha-icon><span>${tp(hiddenHere, "Mostrar {n} escondido", "Mostrar {n} escondidos")}</span></div></div>` : ""}`;
   }
@@ -2809,6 +2849,13 @@ class Pine3WallPanel extends HTMLElement {
         const onNow = pool.filter((i) => this._isOn(i));
         if (onNow.length) this._call("homeassistant", "turn_off", { entity_id: onNow });
         else this._call("homeassistant", "turn_on", { entity_id: pool });
+      });
+      on("[data-rclean]", (el, ev) => { ev.stopPropagation(); const r = this._rooms().find((x) => x.id === el.dataset.rclean); if (r?.clean) this._cleanMenu(el, r); });
+      on("[data-rcact]", (el) => {
+        const r = this._rooms().find((x) => x.id === this._room), act = el.dataset.rcact;
+        if (!r?.clean) return;
+        if (act === "pause" || act === "return_to_base") this._call("vacuum", act, { entity_id: r.clean.entity });
+        else this._cleanRoom(r, act);
       });
       on("[data-all]", (el) => {
         const lights = this._rooms().flatMap((r) => r.ents).filter((i) => dom(i) === "light");

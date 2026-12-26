@@ -12,10 +12,15 @@ class RoomEntity(val id: String, val name: String, val primary: Boolean, val cat
 /** Uma pessoa da família (person.*), com a cor, o nome curto e a foto partilhados pelos módulos. */
 class Person(val id: String, val name: String, val alias: String, val color: String, val picture: String?, val hidden: Boolean)
 
+/** O robô que sabe limpar uma divisão e os modos que tem ("vacuum", "vac_and_mop"). */
+class Clean(val entity: String, val modes: List<String>)
+
 class Room(
     val id: String, val name: String, val icon: String, val floor: String?,
     val devices: List<Dev>, val temperature: List<String>, val humidity: List<String>,
     val scenes: List<String>, val hidden: Boolean, val entities: List<RoomEntity> = emptyList(), val floorLevel: Int = 0,
+    /** null se nenhum robô conhece a divisão (ou integração < 0.13.16). */
+    val clean: Clean? = null,
 )
 
 /** O modelo `pine3_wall/home`: divisões, dispositivos, cenas, tempo, pessoas e as definições guardadas no HA. */
@@ -44,6 +49,7 @@ class Home(
         val out = HashSet<String>()
         rooms.forEach { r ->
             out += r.temperature; out += r.humidity; out += r.scenes
+            r.clean?.let { out += it.entity }
             r.devices.forEach { d -> out += d.id; out += d.extras; out += d.members }
         }
         out += scenes; out += scripts; out += persons
@@ -77,6 +83,7 @@ class Home(
                             (0 until e.length()).map { k -> e.getJSONObject(k).let { RoomEntity(it.optString("id"), it.optString("name"), it.optBoolean("primary"), it.optBoolean("category"), it.optBoolean("ha_hidden")) } }
                         } ?: emptyList(),
                         floorLevel = r.optInt("floor_level", 0),
+                        clean = r.optJSONObject("clean")?.let { c -> Clean(c.optString("entity"), strings(c.optJSONArray("modes"))) },
                     )
                 }
             } ?: emptyList()

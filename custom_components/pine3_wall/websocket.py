@@ -16,6 +16,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import API_VERSION, DOMAIN, EVENT_UPDATED, MIN_APP_VERSION, VERSION
 from .chores import CHORES_SCHEMA, DEFAULT_CHORES, model as chores_model
+from .cleaning import Cleaner
 from .discovery import build_home
 from .family_calendar import DEFAULT_CALENDAR, FamilyCalendar, assign
 from .layout import DOCK_ITEMS
@@ -90,7 +91,7 @@ async def async_setup_api(hass: HomeAssistant) -> None:
     panels = Panels(hass)
     await panels.async_load()
     calendar = FamilyCalendar(hass, settings, lambda: build_people(hass, hass.data[DOMAIN]["settings"]))
-    hass.data[DOMAIN] = {"store": store, "settings": settings, "layouts": layouts, "panels": panels, "calendar": calendar, "unsubs": []}
+    hass.data[DOMAIN] = {"store": store, "settings": settings, "layouts": layouts, "panels": panels, "calendar": calendar, "cleaner": Cleaner(hass, settings), "unsubs": []}
 
     websocket_api.async_register_command(hass, ws_home)
     websocket_api.async_register_command(hass, ws_settings)
@@ -104,12 +105,14 @@ async def async_setup_api(hass: HomeAssistant) -> None:
     ):
         websocket_api.async_register_command(hass, cmd)
 
+    cleaner: Cleaner = hass.data[DOMAIN]["cleaner"]
     pending: list = []
 
     @callback
     def _fire(_now=None) -> None:
         pending.clear()
         hass.bus.async_fire(EVENT_UPDATED)
+        hass.async_create_background_task(cleaner.async_refresh(), f"{DOMAIN}_cleaner")  # a new robot
 
     @callback
     def _changed(_event: Event) -> None:
@@ -120,6 +123,8 @@ async def async_setup_api(hass: HomeAssistant) -> None:
     for ev in REGISTRY_EVENTS:
         hass.data[DOMAIN]["unsubs"].append(hass.bus.async_listen(ev, _changed))
     hass.data[DOMAIN]["unsubs"].append(calendar.async_stop)
+    hass.data[DOMAIN]["unsubs"].append(cleaner.async_stop)
+    hass.async_create_background_task(cleaner.async_refresh(), f"{DOMAIN}_cleaner")
     # the calendar entities may not exist yet while HA starts: read in the background
     hass.async_create_background_task(calendar.async_start(), f"{DOMAIN}_calendar")
 
@@ -141,6 +146,7 @@ def _model(hass: HomeAssistant, panel_id: str | None = None) -> dict[str, Any]:
     """The home model; with a tablet's id, with the layout that tablet uses (main or a variant)."""
     settings = hass.data[DOMAIN]["settings"]
     home = build_home(hass, settings)
+    hass.data[DOMAIN]["cleaner"].annotate(home)
     target = hass.data[DOMAIN]["panels"].layout_of(panel_id)
     layout, source = hass.data[DOMAIN]["layouts"].active(home, settings, target)
     return {

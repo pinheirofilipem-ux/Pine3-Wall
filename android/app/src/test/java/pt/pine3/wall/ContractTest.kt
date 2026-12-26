@@ -26,6 +26,16 @@ class ContractTest {
         assertNotNull(home.minAppVersion)
     }
 
+    @Test fun parsesTheCleaningOfARoom() {
+        val home = example()
+        assertNull(Home.parse(home).rooms[0].clean)
+        home.getJSONArray("rooms").getJSONObject(0).put("clean", JSONObject("""{"entity":"vacuum.robot","modes":["vacuum","vac_and_mop"]}"""))
+        val parsed = Home.parse(home)
+        assertEquals("vacuum.robot", parsed.rooms[0].clean!!.entity)
+        assertEquals(listOf("vacuum", "vac_and_mop"), parsed.rooms[0].clean!!.modes)
+        assertTrue("vacuum.robot" in parsed.watched())
+    }
+
     @Test fun apiVersionMatchesTheIntegration() {
         assertEquals(integrationConst("API_VERSION").toInt(), Compat.API_VERSION)
     }
