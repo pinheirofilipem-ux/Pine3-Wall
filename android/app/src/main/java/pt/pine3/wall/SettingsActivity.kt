@@ -39,14 +39,14 @@ import org.json.JSONObject
 /** Miniatura de um tema (o mesmo fundo do painel, num quadrado arredondado). */
 private class Swatch(val kit: Kit, theme: Theme, val selected: Boolean) : View(kit.ctx) {
     private val bg = ThemeBackground(theme)
-    private val snow = if (theme.snow) Snowfall(64f, 64f, kotlin.random.Random(4), 9) else null
-    private val flakes = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val scene = theme.miniature()
+    private val scenePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = kit.dp(3).toFloat(); color = kit.accent }
     override fun onDraw(c: Canvas) {
         val r = RectF(0f, 0f, width.toFloat(), height.toFloat())
         clip.reset(); clip.addRoundRect(r, kit.dp(14).toFloat(), kit.dp(14).toFloat(), Path.Direction.CW)
-        val save = c.save(); c.clipPath(clip); bg.setBounds(0, 0, width, height); bg.draw(c); snow?.draw(c, flakes, width / 64f); c.restoreToCount(save)
+        val save = c.save(); c.clipPath(clip); bg.setBounds(0, 0, width, height); bg.draw(c); scene?.draw(c, scenePaint, width / 64f); c.restoreToCount(save)
         if (selected) { r.inset(stroke.strokeWidth / 2, stroke.strokeWidth / 2); c.drawRoundRect(r, kit.dp(13).toFloat(), kit.dp(13).toFloat(), stroke) }
     }
 }
@@ -189,7 +189,7 @@ class SettingsActivity : Activity() {
         Elastic.on = draft.optBoolean("animations", true)
 
         root = FrameLayout(this).apply { clipChildren = false; background = ThemeBackground(theme) }
-        if (theme.snow) root.addView(SnowView(this), FrameLayout.LayoutParams(-1, -1))
+        root.addView(BackdropView(this).also { it.theme = theme }, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; orientation = LinearLayout.VERTICAL; setPadding(kit.dp(40), kit.dp(24), kit.dp(40), kit.dp(20)) }
 
         // cabeçalho

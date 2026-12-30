@@ -28,13 +28,15 @@ export const THEMES = {
   lavanda: "radial-gradient(90% 70% at 20% 0%, #fbf8ff 0%, transparent 60%), radial-gradient(80% 70% at 100% 100%, #d6cdee 0%, transparent 60%), linear-gradient(160deg, #f0ecf8, #e2dcf0)",
   ceu: "radial-gradient(90% 70% at 80% 0%, #ffffff 0%, transparent 60%), radial-gradient(80% 70% at 0% 100%, #bcd8f0 0%, transparent 60%), linear-gradient(170deg, #e7f1fa, #d4e5f4)",
   natal: "radial-gradient(50% 40% at 50% 0%, rgba(232,176,74,.28) 0%, transparent 60%), radial-gradient(95% 90% at 100% 5%, #a81f2d 0%, transparent 62%), radial-gradient(90% 85% at 0% 100%, #8a1826 0%, transparent 60%), radial-gradient(80% 70% at 15% 10%, #1f5a3c 0%, transparent 60%), linear-gradient(160deg, #123d2a, #071a13)",
+  ano_novo: "radial-gradient(90% 45% at 50% 100%, rgba(240,189,90,.34) 0%, transparent 65%), radial-gradient(80% 80% at 100% 0%, #4a2a86 0%, transparent 62%), radial-gradient(80% 75% at 0% 10%, #1f3f8f 0%, transparent 60%), linear-gradient(170deg, #0d1238, #070818)",
 };
 export const LIGHT_THEMES = new Set(["linho", "nevoa", "pessego", "menta", "lavanda", "ceu"]);
 export const AMBIENT_THEMES = new Set(["nebulosa", "floresta", "ardosia", "vinho", "meia_noite", "brasa"]);
 export const VIVID_THEMES = new Set(["ambar", "coral", "lima", "azul", "violeta", "magenta", "turquesa", "por_do_sol"]);
-export const FESTIVE_THEMES = new Set(["natal"]);
+export const FESTIVE_THEMES = new Set(["natal", "ano_novo"]);
 export const SNOW_THEMES = new Set(["natal"]);
-export const THEME_NAMES = { ameixa: "Ameixa", pinheiro: "Pinheiro", noite: "Noite", aurora: "Aurora", areia: "Areia", oceano: "Oceano", nebulosa: "Nebulosa", floresta: "Floresta", ardosia: "Ardósia", vinho: "Vinho", meia_noite: "Meia-noite", brasa: "Brasa", ambar: "Âmbar", coral: "Coral", lima: "Lima", azul: "Azul", violeta: "Violeta", magenta: "Magenta", turquesa: "Turquesa", por_do_sol: "Pôr do sol", linho: "Linho", nevoa: "Névoa", pessego: "Pêssego", menta: "Menta", lavanda: "Lavanda", ceu: "Céu", natal: "Natal" };
+export const FIREWORKS_THEMES = new Set(["ano_novo"]);
+export const THEME_NAMES = { ameixa: "Ameixa", pinheiro: "Pinheiro", noite: "Noite", aurora: "Aurora", areia: "Areia", oceano: "Oceano", nebulosa: "Nebulosa", floresta: "Floresta", ardosia: "Ardósia", vinho: "Vinho", meia_noite: "Meia-noite", brasa: "Brasa", ambar: "Âmbar", coral: "Coral", lima: "Lima", azul: "Azul", violeta: "Violeta", magenta: "Magenta", turquesa: "Turquesa", por_do_sol: "Pôr do sol", linho: "Linho", nevoa: "Névoa", pessego: "Pêssego", menta: "Menta", lavanda: "Lavanda", ceu: "Céu", natal: "Natal", ano_novo: "Ano Novo" };
 export const CARD_COLORS = ["#f5efe1", "#efe3c8", "#e6dcc2", "#d6e2e8", "#c3d3da", "#d9d3e3", "#e6d3d6", "#cfe0cc", "#bccfc3", "#cbb9a8", "#bcc6d3", "#d8ccb4", "#cdc6d8", "#b9d3cd"];
 export const ACCENTS = ["#f6b83f", "#f5a524", "#ff9f43", "#ff7a59", "#ff6b81", "#f472b6", "#a78bfa", "#7c8cff", "#4aa8ff", "#2dd4bf", "#4ade80", "#a3e635"];
 export const PERSON_COLORS = ["#f3a96b", "#f6cf6a", "#c9d3dc", "#b9e0c3", "#8ecbff", "#c9a7f5", "#ff9fb0", "#7fd8c7"];
