@@ -3,7 +3,7 @@
 
 import {
   SHOWN, TOGGLE, DETAIL, SECTIONS, SECTION_ICON, DOMAIN_ICON, DEVICE_CLASS_ICON, ACCENT, STATE_PT, WEATHER_PT, WEATHER_ICON,
-  BIN_PT, NAME_ICON, THEMES, LIGHT_THEMES, VIVID_THEMES, AMBIENT_THEMES, FESTIVE_THEMES, SNOW_THEMES, CARD_COLORS, ACCENTS, PERSON_COLORS, DOCK_ITEMS, DEFAULTS, THEME_NAMES, esc, dom, store, loadFonts,
+  BIN_PT, NAME_ICON, THEMES, LIGHT_THEMES, VIVID_THEMES, AMBIENT_THEMES, FESTIVE_THEMES, SNOW_THEMES, FIREWORKS_THEMES, CARD_COLORS, ACCENTS, PERSON_COLORS, DOCK_ITEMS, DEFAULTS, THEME_NAMES, esc, dom, store, loadFonts,
 } from "./const.js";
 import { css } from "./styles.js";
 import { t, tp, num, locale, setLang, lang } from "./i18n.js";
@@ -18,7 +18,9 @@ import { familyView, bindFamily, cssFamily } from "./family.js";
 import { upcomingCard } from "./calendar.js";
 import { choresCard } from "./chores.js";
 import { ambientView, tickAmbient, cssAmbient } from "./ambient.js";
+import { Backdrop, cssBackdrop } from "./backdrop.js";
 import { Snow, cssSnow } from "./snow.js";
+import { Fireworks, cssFireworks } from "./fireworks.js";
 
 // the version of this file, from its URL (/pine3_wall/<version>/…): differs from the integration's when the browser kept an old copy
 const FRONT_VERSION = (import.meta.url.match(/\/(\d+\.\d+\.\d+)\//) || [])[1] || null;
@@ -113,7 +115,7 @@ class Pine3WallPanel extends HTMLElement {
     this._wake = null;
     window.removeEventListener("resize", this._onResize);
     document.fonts?.removeEventListener?.("loadingdone", this._onResize);
-    this._snow?.set(false);
+    this._backdrop?.set(null);
     this._restorePage();
     this._unsub?.then?.((u) => u()).catch(() => {});
     this._unsub = null;
@@ -1324,7 +1326,7 @@ class Pine3WallPanel extends HTMLElement {
         ${(() => {
           // themes: dark and light; automatic = one for the day and one for the night, by sunrise and sunset
           const keys = Object.keys(THEMES), dark = keys.filter((k) => !LIGHT_THEMES.has(k) && !VIVID_THEMES.has(k) && !AMBIENT_THEMES.has(k) && !FESTIVE_THEMES.has(k)), fest = keys.filter((k) => FESTIVE_THEMES.has(k)), amb = keys.filter((k) => AMBIENT_THEMES.has(k)), vivid = keys.filter((k) => VIVID_THEMES.has(k)), lightK = keys.filter((k) => LIGHT_THEMES.has(k));
-          const grid = (attr, cur, list) => `<div class="bgs">${list.map((k) => `<div class="bgc ${k === cur ? "act" : ""} ${SNOW_THEMES.has(k) ? "snowy" : ""}" data-${attr}="${k}"><div style="background:${THEMES[k]}"></div><span>${t(THEME_NAMES[k])}</span></div>`).join("")}</div>`;
+          const grid = (attr, cur, list) => `<div class="bgs">${list.map((k) => `<div class="bgc ${k === cur ? "act" : ""} ${SNOW_THEMES.has(k) ? "snowy" : FIREWORKS_THEMES.has(k) ? "sparkly" : ""}" data-${attr}="${k}"><div style="background:${THEMES[k]}"></div><span>${t(THEME_NAMES[k])}</span></div>`).join("")}</div>`;
           const auto = d.appearance === "auto";
           const sun = this._s("sun.sun");
           return `<div class="panel glass"><h3 style="margin-top:0">${t("Fundo")}</h3><p>${t("O ambiente por trás dos cartões. Os fundos claros põem todo o painel em modo claro.")}</p>
@@ -1904,12 +1906,12 @@ class Pine3WallPanel extends HTMLElement {
     this.classList.toggle("lite", this._liteFx());
     if (!this._app) {
       // the dock lives outside the redrawn part, so it doesn't flicker or replay its animation on every update
-      root.innerHTML = `<style></style><div id="app"></div><canvas class="snow" hidden></canvas><nav class="dock" hidden><i class="blob"></i></nav><button class="cmore" hidden><ha-icon icon="mdi:dots-vertical"></ha-icon></button>`;
+      root.innerHTML = `<style></style><div id="app"></div><canvas class="fx" hidden></canvas><nav class="dock" hidden><i class="blob"></i></nav><button class="cmore" hidden><ha-icon icon="mdi:dots-vertical"></ha-icon></button>`;
       this._moreEl = root.querySelector(".cmore");
       this._moreEl.addEventListener("click", () => this._mainMenu());
       this._styleEl = root.querySelector("style");
       this._app = root.getElementById("app");
-      this._snow = new Snow(root.querySelector(".snow"), () => !!(this._modal || this._saver));
+      this._backdrop = new Backdrop(root.querySelector(".fx"), () => !!(this._modal || this._saver));
       this._dockEl = root.querySelector(".dock");
       new ResizeObserver(() => this._placeBlob(false)).observe(this._dockEl); // fonts loading, window size…
       this._bindSwipe(this._app);
@@ -1921,10 +1923,10 @@ class Pine3WallPanel extends HTMLElement {
     const light = isLight(themeKey);
     this.classList.toggle("light", light);
     this._pageColor(themeKey);
-    this._snow.set(SNOW_THEMES.has(themeKey), anim);
+    this._backdrop.set(SNOW_THEMES.has(themeKey) ? Snow : FIREWORKS_THEMES.has(themeKey) ? Fireworks : null, anim);
     this._insets();
     if (this._styleLight !== light) {
-      const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}${cssSnow}`;
+      const all = `${css}${css3d}${cssPlan}${cssEditor}${cssCalendar}${cssChores}${cssFamily}${cssAmbient}${cssBackdrop}${cssSnow}${cssFireworks}`;
       this._styleEl.textContent = light ? (this._lightCss ||= toLight(all)) : all;
       this._styleLight = light;
     }

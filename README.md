@@ -194,7 +194,7 @@ The calendar, chores, home screen and ambient faces all use them.
   - **Ambient screen** from the layout editor.
 - **Doorbell wakes the screen** and opens the pop-up; the services below wake it too.
 - **Swipe left/right** to go to the next/previous view of the dock.
-- **Liquid Glass** dock (the lens slides and stretches like a drop, and can be dragged), elastic animations, 27 themes (Christmas has falling snow), three glass styles,
+- **Liquid Glass** dock (the lens slides and stretches like a drop, and can be dragged), elastic animations, 28 themes (Christmas has falling snow, New Year has fireworks), three glass styles,
   Portuguese and English, interface scale.
 - Every Material Design icon (the same as Home Assistant), and settings in the same format as the web panel plus an **App** section
   (connection, interface size, doorbell test, start on boot, permissions).

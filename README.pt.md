@@ -200,7 +200,7 @@ calendário, as tarefas, o início e as faces ambiente usam-nas.
   - **Ecrã ambiente** do editor de layout.
 - **A campainha acorda o ecrã** e abre o pop-up; os serviços abaixo também o acordam.
 - **Deslizar para a esquerda/direita** passa para a vista seguinte/anterior da dock.
-- Dock **Liquid Glass** (a lente desliza e estica como uma gota, e arrasta-se com o dedo), animações elásticas, 27 temas (o de Natal tem neve a cair), três estilos de
+- Dock **Liquid Glass** (a lente desliza e estica como uma gota, e arrasta-se com o dedo), animações elásticas, 28 temas (o de Natal tem neve a cair, o de Ano Novo tem fogo de artifício), três estilos de
   vidro, português e inglês, escala da interface.
 - Todos os ícones do Material Design (os mesmos do Home Assistant) e definições no mesmo formato do painel web, mais uma secção **App**
   (ligação, tamanho da interface, teste da campainha, arranque automático, permissões).

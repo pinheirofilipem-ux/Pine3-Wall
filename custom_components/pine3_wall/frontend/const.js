@@ -85,7 +85,7 @@ export const BIN_PT = {
 };
 
 // Themes, card colours and accents come from schema/tokens.json (generated tokens.js).
-export { THEMES, LIGHT_THEMES, AMBIENT_THEMES, VIVID_THEMES, FESTIVE_THEMES, SNOW_THEMES, THEME_NAMES, CARD_COLORS, ACCENTS, PERSON_COLORS } from "./tokens.js";
+export { THEMES, LIGHT_THEMES, AMBIENT_THEMES, VIVID_THEMES, FESTIVE_THEMES, SNOW_THEMES, FIREWORKS_THEMES, THEME_NAMES, CARD_COLORS, ACCENTS, PERSON_COLORS } from "./tokens.js";
 export const DOCK_ITEMS = [
   ["home", "mdi:home-outline", "Casa", ""],
   ["rooms", "mdi:view-grid-outline", "Divisões", "Todas as divisões numa grelha."],

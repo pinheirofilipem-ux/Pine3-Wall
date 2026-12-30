@@ -3,8 +3,8 @@ package pt.pine3.wall
 /** Os temas vêm de schema/tokens.json (ThemeTokens.kt é gerado por schema/tools/gen_tokens.py). */
 class Glow(val rx: Float, val ry: Float, val cx: Float, val cy: Float, val color: Int, val stop: Float)
 class LinearBg(val angle: Float, val colors: IntArray, val pos: FloatArray)
-/** [group]: "dark", "ambient", "vivid", "light" ou "festive" (secções da escolha do fundo). [snow]: neve a cair por trás dos cartões. */
-class Theme(val key: String, val name: String, val light: Boolean, val glows: List<Glow>, val base: LinearBg, val group: String = "dark", val snow: Boolean = false)
+/** [group]: "dark", "ambient", "vivid", "light" ou "festive" (secções da escolha do fundo). [snow]: neve a cair por trás dos cartões; [fireworks]: fogo de artifício. */
+class Theme(val key: String, val name: String, val light: Boolean, val glows: List<Glow>, val base: LinearBg, val group: String = "dark", val snow: Boolean = false, val fireworks: Boolean = false)
 
 object Themes {
     val all: List<Theme> = THEME_TOKENS

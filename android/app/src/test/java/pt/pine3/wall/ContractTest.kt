@@ -87,4 +87,15 @@ class ContractTest {
         repeat(3000) { s.step(0.033f) }
         assertTrue(s.flakes.size in 50..110 && s.flakes.all { it.y in -12f..812f && it.x in 0f..1280f })
     }
+
+    @Test fun fireworksKeepGoingUp() {
+        assertTrue(Themes.get("ano_novo").fireworks)
+        val f = Fireworks(1280f, 800f, kotlin.random.Random(1))
+        val seen = f.shells.toMutableSet()
+        repeat(3000) {
+            f.step(0.033f); seen += f.shells
+            assertTrue(f.shells.size <= Fireworks.MAX && f.shells.all { s -> s.t < s.rise + s.life && s.x in 0f..1280f && s.y in 0f..400f })
+        }
+        assertTrue(seen.size > 40) // 99 segundos
+    }
 }
