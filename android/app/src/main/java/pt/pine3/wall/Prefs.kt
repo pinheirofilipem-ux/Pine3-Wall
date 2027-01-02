@@ -62,6 +62,11 @@ class Prefs(ctx: Context) {
         return if (s <= 0) 0 else minOf(s, maxOf(1, timeoutSec - 1))
     }
 
+    /** O ecrã apagou-se com o screensaver a correr: acorda no início (interrompê-lo com um toque mantém a página). */
+    var homeAfterSaver: Boolean
+        get() = sp.getBoolean("homeAfterSaver", true)
+        set(v) = sp.edit().putBoolean("homeAfterSaver", v).apply()
+
     /** Mostrar o pop-up quando tocam à campainha. */
     var bellPopup: Boolean
         get() = sp.getBoolean("bellPopup", true)

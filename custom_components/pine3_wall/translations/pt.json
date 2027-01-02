@@ -149,7 +149,8 @@
     "clean_mode": {
       "options": {
         "vacuum": "Aspirar",
-        "vac_and_mop": "Aspirar e lavar"
+        "vac_and_mop": "Aspirar e lavar",
+        "vac_then_mop": "Aspirar e depois lavar"
       }
     }
   }

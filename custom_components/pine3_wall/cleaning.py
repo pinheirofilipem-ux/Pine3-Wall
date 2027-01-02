@@ -1,4 +1,4 @@
-"""Room cleaning: which robot vacuum can clean each room, and in which mode (vacuum, or vacuum and mop).
+"""Room cleaning: which robot vacuum can clean each room, and in which mode (vacuum, vacuum and mop together, or vacuum first and then mop).
 
 The rooms come from the areas mapped in Home Assistant's own vacuum settings when there are any (HA 2026.3+), else
 from the names of the rooms in the robot's maps (Roborock: roborock.get_maps), matched with the area's name or aliases.
@@ -16,6 +16,7 @@ from typing import Any
 from homeassistant.core import CALLBACK_TYPE, Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 
@@ -26,7 +27,8 @@ _LOGGER = logging.getLogger(__name__)
 
 VACUUM = "vacuum"
 VAC_AND_MOP = "vac_and_mop"
-MODES = (VACUUM, VAC_AND_MOP)
+VAC_THEN_MOP = "vac_then_mop"
+MODES = (VACUUM, VAC_AND_MOP, VAC_THEN_MOP)
 
 RETRY = 60  # seconds: the robot isn't ready yet (Home Assistant is starting, the robot is offline...)
 REFRESH = 600  # seconds: rooms renamed or added in the robot's app
@@ -181,7 +183,7 @@ class Cleaner:
 
     def _mode_select(self, vacuum: str) -> str | None:
         found = self._select(vacuum, "cleaning_mode")
-        return found[0] if found and set(MODES) <= set(found[1]) else None
+        return found[0] if found and {VACUUM, VAC_AND_MOP} <= set(found[1]) else None
 
     def _water_select(self, vacuum: str) -> tuple[str, list[str]] | None:
         """The water flow, when the robot can also turn it off (vacuum only)."""
@@ -193,9 +195,64 @@ class Cleaner:
         return [o for o in options if o != "off" and o not in AUTOMATIC]
 
     def modes(self, vacuum: str) -> list[str]:
-        return list(MODES) if self._mode_select(vacuum) or self._water_select(vacuum) else [VACUUM]
+        if not self._mode_select(vacuum) and not self._water_select(vacuum):
+            return [VACUUM]
+        return list(MODES) if self._has_then_mop(vacuum) or self._roborock(vacuum) else [VACUUM, VAC_AND_MOP]
+
+    def _has_then_mop(self, vacuum: str) -> bool:
+        """Home Assistant's own cleaning mode offers "vacuum, then mop" (python-roborock 7.43+) and keeps the order right by itself."""
+        found = self._select(vacuum, "cleaning_mode")
+        return bool(found and VAC_THEN_MOP in found[1])
+
+    def _roborock(self, vacuum: str) -> Any:
+        """What the Roborock integration holds for a robot that can vacuum first and mop after (None: it can't, or not known).
+
+        Until then no entity says it, so this looks inside the integration; if that ever changes shape, the mode isn't offered.
+        """
+        ents = er.async_get(self.hass)
+        entry = ents.async_get(vacuum)
+        config = self.hass.config_entries.async_get_entry(entry.config_entry_id) if entry and entry.config_entry_id else None
+        device = dr.async_get(self.hass).async_get(entry.device_id) if entry and entry.device_id else None
+        if not config or config.domain != "roborock" or not device:
+            return None
+        try:
+            for c in config.runtime_data.v1:
+                if ("roborock", c.duid) in device.identifiers:
+                    return c.properties_api if c.properties_api.device_features.is_clean_then_mop_mode_supported is True else None
+        except (AttributeError, TypeError):
+            pass
+        return None
+
+    async def _set_order(self, vacuum: str, api: Any, then_mop: bool, context: Context | None) -> None:
+        """Vacuum everything first and mop after, or both together: the command of the Roborock app, with the settings in use.
+
+        The robot keeps the order until it is told otherwise, so it is also sent to go back.
+        """
+        await api.status.refresh()
+        status, features = api.status, api.device_features
+        params = {"fan_power": int(status.fan_power), "water_box_mode": int(status.water_box_mode), "type": int(then_mop)}
+        if features.is_clean_route_setting_supported and status.mop_mode is not None:
+            params["mop_mode"] = int(status.mop_mode)
+        if then_mop and getattr(features, "is_ctm_with_repeat_supported", False):
+            params["repeat"] = 1
+        data = {"entity_id": vacuum, "command": "app_set_clean_sequence_type", "params": params}
+        await self.hass.services.async_call("vacuum", "send_command", data, blocking=True, context=context)
 
     async def _set_mode(self, vacuum: str, mode: str, context: Context | None) -> None:
+        if self._has_then_mop(vacuum):
+            return await self._set_motors(vacuum, mode, context)
+        await self._set_motors(vacuum, VAC_AND_MOP if mode == VAC_THEN_MOP else mode, context)
+        if not (api := self._roborock(vacuum)):
+            return
+        try:
+            await self._set_order(vacuum, api, mode == VAC_THEN_MOP, context)
+        except Exception as err:  # the library's own errors too
+            if mode == VAC_THEN_MOP:
+                raise HomeAssistantError(self._say("O robô não aceitou aspirar e depois lavar", "The robot didn't accept vacuum then mop")) from err
+            _LOGGER.warning("Could not put the cleaning order of %s back to normal: %s", vacuum, err)
+
+    async def _set_motors(self, vacuum: str, mode: str, context: Context | None) -> None:
+        """The suction, the water and the route of a mode."""
         async def choose(entity: str, option: str) -> None:
             state = self.hass.states.get(entity)
             if not state or state.state != option:
@@ -226,7 +283,7 @@ class Cleaner:
             # the robot goes back to its default suction and water flow with each change of mode: put the ones in use back
             if suction and suction != "off" and suction not in AUTOMATIC:
                 await set_fan(suction)
-            if mode == VAC_AND_MOP and water and wet in levels:
+            if mode != VACUUM and water and wet in levels:
                 await choose(water, wet)
             return
 
@@ -282,7 +339,10 @@ class Cleaner:
         state = self.hass.states.get(vacuum)
         if not state or state.state in ("unavailable", "unknown"):
             raise HomeAssistantError(self._say("O robô não está disponível", "The robot is not available"))
-        if mode not in self.modes(vacuum):
+        modes = self.modes(vacuum)
+        if mode == VAC_THEN_MOP and mode not in modes and VAC_AND_MOP in modes:
+            raise ServiceValidationError(self._say("Este robô não consegue aspirar e depois lavar", "This robot can't vacuum and then mop"))
+        if mode not in modes:
             raise ServiceValidationError(self._say("Este robô não lava", "This robot can't mop"))
         if segs and (now := self._current_map(vacuum)):
             segs = [(f, s) for f, s in segs if f == now["flag"]]

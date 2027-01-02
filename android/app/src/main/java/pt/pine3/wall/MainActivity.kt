@@ -130,6 +130,15 @@ class MainActivity : Activity(), Nav {
             handler.postDelayed(this, 1_000)
         }
     }
+    /** O screensaver chegou ao fim (o ecrã apagou-se com ele a correr): a página passa para o início antes de acordar. */
+    private var homeDue = false
+    private fun goHomeIfDue() {
+        if (!homeDue) return
+        homeDue = false
+        val home = dockKeys().let { if ("home" in it) "home" else it.firstOrNull() ?: "home" }
+        if (roomId != null || tab != home) showTab(home)
+    }
+
     /** Se os vídeos não carregarem, o ecrã de descanso volta ao relógio escuro (sem insistir). */
     private var saverVideoFailed = false
 
@@ -268,7 +277,7 @@ class MainActivity : Activity(), Nav {
         cover()
         hideSystemBars()
         (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).requestDismissKeyguard(this, null)
-        PanelState.listener = { applySleeping(it) }
+        PanelState.listener = { if (!it) homeDue = false; applySleeping(it) } // acordou ainda a desvanecer: fica na mesma página
         applySleeping(PanelState.sleeping)
         Ha.listeners += haListener
         lastActivity = System.currentTimeMillis()
@@ -276,6 +285,7 @@ class MainActivity : Activity(), Nav {
         Ha.configure(this)
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) MotionService.start(this)
         MotionService.poke()
+        if (!PanelState.sleeping) goHomeIfDue() // se não deu tempo antes de o ecrã bloquear
         rebuild()
         updateBanner()
         // um comando do HA (página, câmara, mensagem…) chegou enquanto a atividade acordava
@@ -517,6 +527,7 @@ class MainActivity : Activity(), Nav {
     private fun applySleeping(sleeping: Boolean) {
         if (!sleeping) hideSaver()
         if (sleeping) {
+            if (saver != null) homeDue = prefs.homeAfterSaver
             // desvanece para preto com a mesma duração do acordar; o brilho só desce no fim (e o serviço só bloqueia o ecrã depois)
             handler.removeCallbacks(reveal)
             blackout.animate().cancel()
@@ -526,6 +537,7 @@ class MainActivity : Activity(), Nav {
                     setBrightnessOff(true)
                     // só agora, com o ecrã já preto, se tira o screensaver (pára o vídeo e a rede): assim o painel nunca aparece entre os dois
                     saver?.let { root.removeView(it); saver = null }
+                    goHomeIfDue()
                 }
             }.start()
             return

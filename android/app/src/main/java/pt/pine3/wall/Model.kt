@@ -12,7 +12,7 @@ class RoomEntity(val id: String, val name: String, val primary: Boolean, val cat
 /** Uma pessoa da família (person.*), com a cor, o nome curto e a foto partilhados pelos módulos. */
 class Person(val id: String, val name: String, val alias: String, val color: String, val picture: String?, val hidden: Boolean)
 
-/** O robô que sabe limpar uma divisão e os modos que tem ("vacuum", "vac_and_mop"). */
+/** O robô que sabe limpar uma divisão e os modos que tem ("vacuum", "vac_and_mop", "vac_then_mop"). */
 class Clean(val entity: String, val modes: List<String>)
 
 class Room(

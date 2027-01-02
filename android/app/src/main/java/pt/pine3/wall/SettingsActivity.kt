@@ -596,6 +596,9 @@ class SettingsActivity : Activity() {
         }
         ent.addView(sens, LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6) })
 
+        var homeAfter = prefs.homeAfterSaver
+        optToggle(ent, Tr.t("Voltar ao início depois do screensaver"), "Quando o ecrã se apaga com o screensaver a correr, acorda no início. Se tocares no ecrã durante o screensaver, ficas na página onde estavas.", homeAfter) { homeAfter = it; markApp() }
+
         // ecrãs ambiente do layout (módulo ambient) como screensaver
         val amb = panel()
         h3(amb, Tr.t("Ecrã ambiente"), true)
@@ -697,7 +700,7 @@ class SettingsActivity : Activity() {
         }
 
         saveApp = {
-            prefs.timeoutSec = lockV; prefs.saverSecRaw = saverV; prefs.modalIdleSec = modalV
+            prefs.timeoutSec = lockV; prefs.saverSecRaw = saverV; prefs.modalIdleSec = modalV; prefs.homeAfterSaver = homeAfter
             prefs.sensitivity = sens.progress + 1
             prefs.saverVideo = saverVideo; prefs.saverFit = fitV; prefs.saverQuality = quality; prefs.saverSource = src.text.toString(); prefs.saverList = listIn.text.toString()
             prefs.packUrl = packUrl.text.toString().ifBlank { Pack.DEFAULT_URL }; prefs.saverExtra = extraIn.text.toString(); 

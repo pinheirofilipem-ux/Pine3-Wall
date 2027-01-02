@@ -217,7 +217,7 @@ Services for automations (target one or more tablets; no target = all of them):
 | `pine3_wall.show_camera` | Opens a camera's live video. |
 | `pine3_wall.notify` | Shows a message on the screen ("Dinner is ready"), waking it. |
 | `pine3_wall.screensaver` | Turns the screensaver on or off. |
-| `pine3_wall.clean_room` | Sends the robot vacuum to one or more rooms: `area_id` and `mode` (`vacuum` or `vac_and_mop`). |
+| `pine3_wall.clean_room` | Sends the robot vacuum to one or more rooms: `area_id` and `mode` (`vacuum`, `vac_and_mop` or `vac_then_mop`, on the robots that have it). |
 
 ## The web panel
 The same panel as the tablets, in any browser or on a phone:
