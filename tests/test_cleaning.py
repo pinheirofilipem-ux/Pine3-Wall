@@ -1,5 +1,7 @@
 """Cleaning a room with the robot vacuum, in the chosen mode."""
 
+from types import SimpleNamespace
+
 import pytest
 from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -23,9 +25,10 @@ class Robot:
     """A fake Roborock: its services change the states, and `calls` keeps their order."""
 
     def __init__(self, hass: HomeAssistant, new: bool = True, mop: bool = True) -> None:
-        self.hass, self.calls, self.maps = hass, [], MAPS
+        self.hass, self.calls, self.maps, self.refuse = hass, [], MAPS, False
         entry = MockConfigEntry(domain="roborock")
         entry.add_to_hass(hass)
+        self.entry = entry
         areas, self.ents = ar.async_get(hass), er.async_get(hass)
         self.areas = {n: areas.async_create(n).id for n in ("Sala", "Cozinha", "Quarto do Pedro", "Escritório", "Garagem")}
         areas.async_update(self.areas["Escritório"], aliases={"office"})
@@ -57,7 +60,12 @@ class Robot:
             self._set(VAC, "docked", fan_speed=call.data["fan_speed"])
 
         async def command(call):
-            self.calls.append((call.data["command"], call.data["params"][0]["segments"]))
+            command, params = call.data["command"], call.data["params"]
+            if command == "app_segment_clean":
+                params = params[0]["segments"]
+            elif self.refuse:
+                raise HomeAssistantError("no")
+            self.calls.append((command, params))
 
         hass.services.async_register("roborock", "get_maps", get_maps, supports_response=SupportsResponse.ONLY)
         hass.services.async_register("select", "select_option", select)
@@ -193,3 +201,54 @@ async def test_several_rooms_in_one_cleaning(hass: HomeAssistant) -> None:
     await hass.services.async_call("pine3_wall", "clean_room", {"area_id": [r.areas["Sala"], r.areas["Cozinha"]], "mode": "vac_and_mop"}, blocking=True)
     assert r.calls == [("app_segment_clean", [16, 17])]
     async_unload_api(hass)
+
+
+def _then_mop(r: Robot, supported: bool = True) -> None:
+    """The robot as Home Assistant has it without that option: the function is only known inside the Roborock integration."""
+
+    async def refresh() -> None:
+        r.calls.append(("refresh",))
+
+    status = SimpleNamespace(fan_power=104, water_box_mode=203, mop_mode=300, refresh=refresh)
+    features = SimpleNamespace(is_clean_then_mop_mode_supported=supported, is_clean_route_setting_supported=True, is_ctm_with_repeat_supported=True)
+    r.entry.runtime_data = SimpleNamespace(v1=[SimpleNamespace(duid="r", properties_api=SimpleNamespace(status=status, device_features=features))])
+
+
+SETTINGS = {"fan_power": 104, "water_box_mode": 203, "mop_mode": 300}
+
+
+async def test_vacuum_then_mop(hass: HomeAssistant) -> None:
+    r = Robot(hass)
+    _then_mop(r)
+    c = await _cleaner(hass)
+    assert c.modes(VAC) == ["vacuum", "vac_and_mop", "vac_then_mop"]
+    await c.async_clean(r.areas["Sala"], "vac_then_mop")
+    assert r.calls == [("refresh",), ("app_set_clean_sequence_type", {**SETTINGS, "type": 1, "repeat": 1}), ("app_segment_clean", [16])]
+    r.calls.clear()
+    await c.async_clean(r.areas["Sala"], "vac_and_mop")  # the robot keeps the order: it has to be undone
+    assert r.calls == [("refresh",), ("app_set_clean_sequence_type", {**SETTINGS, "type": 0}), ("app_segment_clean", [16])]
+
+
+async def test_vacuum_then_mop_from_home_assistant(hass: HomeAssistant) -> None:
+    r = Robot(hass)
+    r._set("select.robot_modo", "vac_and_mop", options=["vacuum", "vac_and_mop", "vac_then_mop", "mop"])
+    _then_mop(r)
+    c = await _cleaner(hass)
+    await c.async_clean(r.areas["Sala"], "vac_then_mop")
+    assert r.calls == [("select.robot_modo", "vac_then_mop"), ("fan", "turbo"), ("select.robot_agua", "intense"), ("app_segment_clean", [16])]
+
+
+async def test_vacuum_then_mop_refused_or_unsupported(hass: HomeAssistant) -> None:
+    r = Robot(hass)
+    _then_mop(r, supported=False)
+    c = await _cleaner(hass)
+    assert c.modes(VAC) == ["vacuum", "vac_and_mop"]
+    with pytest.raises(ServiceValidationError, match="depois lavar"):
+        await c.async_clean(r.areas["Sala"], "vac_then_mop")
+    _then_mop(r)
+    r.refuse = True
+    with pytest.raises(HomeAssistantError, match="não aceitou"):
+        await c.async_clean(r.areas["Sala"], "vac_then_mop")
+    assert ("app_segment_clean", [16]) not in r.calls
+    await c.async_clean(r.areas["Sala"], "vac_and_mop")  # the usual modes still work
+    assert r.calls[-1] == ("app_segment_clean", [16])

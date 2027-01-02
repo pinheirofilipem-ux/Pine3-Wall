@@ -84,7 +84,7 @@ object Vac {
     }
 
     /** Os modos de limpeza de uma divisão: chave, nome e ícone. */
-    val MODES = listOf(Triple("vacuum", "Aspirar", "mdi:robot-vacuum"), Triple("vac_and_mop", "Aspirar + lavar", "mdi:water-outline"))
+    val MODES = listOf(Triple("vacuum", "Aspirar", "mdi:robot-vacuum"), Triple("vac_and_mop", "Aspirar + lavar", "mdi:water-outline"), Triple("vac_then_mop", "Aspirar, depois lavar", "mdi:water-sync"))
 
     /** Manda o robô limpar uma divisão; a integração escolhe primeiro o modo e só depois o arranca. */
     fun cleanRoom(ctx: android.content.Context, room: Room, mode: String) = cleanRooms(ctx, listOf(room), mode)
@@ -220,6 +220,8 @@ class CleanBar(private val kit: Kit, private val room: Room, private val clean: 
     private val btns = LinearLayout(kit.ctx).apply { gravity = Gravity.CENTER_VERTICAL }
     private val dev = Ha.home?.rooms?.flatMap { it.devices }?.firstOrNull { it.id == clean.entity }
     private var lastSig = ""
+    private val modes = Vac.MODES.filter { it.first in clean.modes }
+    private val narrow = kit.wdp < if (modes.size > 2) 960 else 600
 
     init {
         gravity = Gravity.CENTER_VERTICAL
@@ -236,7 +238,7 @@ class CleanBar(private val kit: Kit, private val room: Room, private val clean: 
             addView(st)
         }, LayoutParams(0, -2, 1f))
         // num ecrã estreito os botões vão para a linha de baixo
-        if (kit.wdp < 600) {
+        if (narrow) {
             orientation = VERTICAL
             addView(info, LayoutParams(-1, -2)); addView(btns, LayoutParams(-1, -2).apply { topMargin = kit.dp(12) })
         } else { addView(info, LayoutParams(0, -2, 1f)); addView(btns) }
@@ -252,15 +254,18 @@ class CleanBar(private val kit: Kit, private val room: Room, private val clean: 
         if (sig == lastSig) return
         lastSig = sig
         btns.removeAllViews()
+        val stack = !busy && modes.size > 2 && kit.wdp < 680 // três botões não cabem lado a lado
+        btns.orientation = if (stack) VERTICAL else HORIZONTAL
         btns.alpha = if (na) 0.5f else 1f
         fun b(label: String, icon: String, main: Boolean, f: () -> Unit) = btns.addView(
             kit.pill(Tr.t(label), icon, main) { if (!na) f() }.apply { gravity = Gravity.CENTER },
-            if (kit.wdp < 600) LayoutParams(0, -2, 1f).apply { if (btns.childCount > 0) marginStart = kit.dp(10) } else LayoutParams(-2, -2).apply { marginStart = kit.dp(10) },
+            if (stack) LayoutParams(-1, -2).apply { if (btns.childCount > 0) topMargin = kit.dp(10) }
+            else if (narrow) LayoutParams(0, -2, 1f).apply { if (btns.childCount > 0) marginStart = kit.dp(10) } else LayoutParams(-2, -2).apply { marginStart = kit.dp(10) },
         )
         if (busy) {
             b("Pausar", "mdi:pause", true) { Ha.call("vacuum", "pause", listOf(clean.entity)) }
             b("Base", "mdi:home-import-outline", false) { Ha.call("vacuum", "return_to_base", listOf(clean.entity)) }
-        } else Vac.MODES.filter { it.first in clean.modes }.forEach { (mode, label, icon) -> b(label, icon, false) { Vac.cleanRoom(kit.ctx, room, mode) } }
+        } else modes.forEach { (mode, label, icon) -> b(label, icon, false) { Vac.cleanRoom(kit.ctx, room, mode) } }
     }
 }
 
@@ -329,9 +334,15 @@ class CleanPicker(private val act: android.app.Activity, private val kit: Kit) {
         }
         body.addView(g, lp(4))
         body.addView(kit.text(Tr.t("Tipo de limpeza"), 14f, muted, 600), lp(20))
-        val row = LinearLayout(act)
-        modes.forEach { (m, label, icon) -> button(row, Tr.t(label), icon, m == mode) { mode = m; render() } }
-        body.addView(row, lp(10))
+        if (modes.size > 2) { // três não cabem numa linha com ícone: grelha, que passa a uma coluna num telemóvel
+            val mg = Grid(act, kit.dp(160), kit.dp(48), kit.dp(10))
+            modes.forEach { (m, label, _) -> mg.addView(kit.pill(Tr.t(label), null, m == mode) { mode = m; render() }.apply { gravity = Gravity.CENTER; setPadding(kit.dp(8), 0, kit.dp(8), 0) }) }
+            body.addView(mg, lp(10))
+        } else {
+            val row = LinearLayout(act)
+            modes.forEach { (m, label, icon) -> button(row, Tr.t(label), icon, m == mode) { mode = m; render() } }
+            body.addView(row, lp(10))
+        }
 
         foot.removeAllViews()
         if (busy) {

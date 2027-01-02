@@ -714,7 +714,7 @@ a.pill{color:inherit;text-decoration:none}
 .rc-i{display:flex;align-items:center;gap:14px;flex:1 1 220px;min-width:0;cursor:pointer}
 .rc-i .ic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:#30d158;color:#06210f}.rc-i .ic ha-icon{--mdc-icon-size:22px}
 .rc-i b{display:block;font-family:var(--display);font-size:17px;font-weight:500}.rc-i small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
-.rc-b{display:flex;gap:10px}.rc-b .pill[disabled]{opacity:.5;pointer-events:none}
+.rc-b{display:flex;flex-wrap:wrap;gap:10px}.rc-b .pill[disabled]{opacity:.5;pointer-events:none}
 .cln-h{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px;font-size:14px;font-weight:600;color:var(--muted)}
 .cln-h button{all:unset;cursor:pointer;color:var(--fg,#fff);padding:6px 4px}
 .cln-r{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -724,10 +724,10 @@ a.pill{color:inherit;text-decoration:none}
 .cln-r button.on{background:var(--cream);color:var(--ink)}.cln-r .on .ck{opacity:1}
 .cln-r button:active{transform:scale(.97)}
 .cln button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-.cln-m,.cln-go{display:flex;gap:10px}.cln-m .pill,.cln-go .pill{flex:1;justify-content:center;padding:0 12px}
+.cln-m,.cln-go{display:flex;gap:10px}.cln-m{flex-wrap:wrap}.cln-m .pill{flex:1 1 auto;white-space:nowrap}.cln-go .pill{flex:1}.cln-m .pill,.cln-go .pill{justify-content:center;padding:0 12px}
 @media (max-width:720px){.cln-m .pill{font-size:15px;gap:6px;padding:0 6px;white-space:nowrap}.cln-m ha-icon{--mdc-icon-size:18px}}
 .cln-go{margin-top:22px}.cln-go .pill{height:54px}.cln-go .pill[disabled]{opacity:.5;pointer-events:none}
-@media (max-width:720px){.rc-b{flex:1 1 100%}.rc-b .pill{flex:1;justify-content:center;padding-left:10px;padding-right:10px}.rc .pw.rb{width:38px;height:38px;margin-right:6px}.rc .pw.rb ha-icon{--mdc-icon-size:20px}.rc .pw.rb+.pw{width:42px;height:42px}}
+@media (max-width:720px){.rc-b{flex:1 1 100%}.rc-b .pill{flex:1 1 auto;justify-content:center;padding-left:10px;padding-right:10px}.rc .pw.rb{width:38px;height:38px;margin-right:6px}.rc .pw.rb ha-icon{--mdc-icon-size:20px}.rc .pw.rb+.pw{width:42px;height:42px}}
 .tile.vacw{flex-direction:row;align-items:stretch;gap:16px}
 .vw-l{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
 .tile.vacw .ic{background:#30d158;color:#06210f}.tile.vacw.err .ic{background:#ff9f0a;color:#2a1500}

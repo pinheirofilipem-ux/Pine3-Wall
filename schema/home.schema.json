@@ -187,7 +187,8 @@
               "items": {
                 "enum": [
                   "vacuum",
-                  "vac_and_mop"
+                  "vac_and_mop",
+                  "vac_then_mop"
                 ]
               }
             }

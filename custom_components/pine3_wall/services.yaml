@@ -94,6 +94,7 @@ clean_room:
           options:
             - vacuum
             - vac_and_mop
+            - vac_then_mop
           translation_key: clean_mode
     entity_id:
       selector:

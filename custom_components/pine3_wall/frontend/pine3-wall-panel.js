@@ -2063,7 +2063,7 @@ class Pine3WallPanel extends HTMLElement {
 
   // ---------- cleaning a room (the integration says which robot knows it and its modes) ----------
   _cleanModes(room) {
-    return [["vacuum", "mdi:robot-vacuum", t("Aspirar")], ["vac_and_mop", "mdi:water-outline", t("Aspirar + lavar")]].filter(([m]) => room.clean.modes.includes(m));
+    return [["vacuum", "mdi:robot-vacuum", t("Aspirar")], ["vac_and_mop", "mdi:water-outline", t("Aspirar + lavar")], ["vac_then_mop", "mdi:water-sync", t("Aspirar, depois lavar")]].filter(([m]) => room.clean.modes.includes(m));
   }
   /** Sends the robot to a room; the integration sets the mode first and only then starts it. */
   _cleanRoom(room, mode) { return this._cleanRooms([room], mode); }
@@ -2079,7 +2079,7 @@ class Pine3WallPanel extends HTMLElement {
     p.ids = p.ids.filter((id) => rooms.some((r) => r.id === id));
     const picked = rooms.filter((r) => p.ids.includes(r.id)), pool = picked.length ? picked : rooms;
     const robots = [...new Set(pool.map((r) => r.clean.entity))], busy = robots.some((v) => this._s(v)?.state === "cleaning");
-    const modes = ["vacuum", "vac_and_mop"].filter((m) => pool.every((r) => r.clean.modes.includes(m)));
+    const modes = ["vacuum", "vac_and_mop", "vac_then_mop"].filter((m) => pool.every((r) => r.clean.modes.includes(m)));
     if (!modes.includes(p.mode)) p.mode = "vacuum";
     const all = picked.length === rooms.length;
     const state = robots.map((v) => { const l = this._s(v) ? this._vacBattery(v) : null; return `${this._s(v) ? this._fmtState(this._vacMember(v, "sensor", "status") || v) : t("Indisponível")}${l != null && Number.isFinite(l) ? ` · ${Math.round(l)}%` : ""}`; }).join(" / ");

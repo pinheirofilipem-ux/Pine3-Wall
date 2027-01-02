@@ -223,7 +223,7 @@ Serviços para automações (um ou mais tablets; sem alvo, todos):
 | `pine3_wall.show_camera` | Abre o vídeo ao vivo de uma câmara. |
 | `pine3_wall.notify` | Mostra uma mensagem no ecrã ("O jantar está na mesa"), acordando-o. |
 | `pine3_wall.screensaver` | Liga ou desliga o screensaver. |
-| `pine3_wall.clean_room` | Manda o robô limpar uma ou mais divisões: `area_id` e `mode` (`vacuum` ou `vac_and_mop`). |
+| `pine3_wall.clean_room` | Manda o robô limpar uma ou mais divisões: `area_id` e `mode` (`vacuum`, `vac_and_mop` ou `vac_then_mop`, nos robôs que o têm). |
 
 ## O painel web
 O mesmo painel dos tablets, em qualquer browser ou no telemóvel:
